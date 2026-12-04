@@ -1,0 +1,21 @@
+name: feria-andina
+
+services:
+  postgres:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: feria
+      POSTGRES_PASSWORD: feria_local
+      POSTGRES_DB: feria_andina
+    ports:
+      - '127.0.0.1:5433:5432'
+    volumes:
+      - datos_postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD', 'pg_isready', '-U', 'feria', '-d', 'feria_andina']
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  datos_postgres:

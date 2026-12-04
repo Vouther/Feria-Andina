@@ -1,0 +1,18 @@
+.tarjeta {
+  padding: 1rem;
+  border: 1px solid #c7d0c4;
+  border-radius: 0.5rem;
+  color: #1b2b20;
+  background: #f7faf5;
+}
+
+.nombre,
+.precio,
+.disponibilidad {
+  margin: 0;
+}
+
+.precio {
+  margin-block: 0.5rem;
+  font-weight: 600;
+}

@@ -1,0 +1,59 @@
+:root {
+  --fa-bosque: #143d2d;
+  --fa-acento: #247449;
+  --fa-hoja: #deefdc;
+  --fa-lima: #e4f393;
+  --fa-fondo: #f5f7ef;
+  --fa-superficie: #fff;
+  --fa-texto: #1e3529;
+  --fa-secundario: #51685b;
+  --fa-borde: #dce6da;
+  --fa-radio: 1.25rem;
+  --fa-titulo: Georgia, 'Times New Roman', serif;
+  --bs-body-bg: var(--fa-fondo);
+  --bs-body-color: var(--fa-texto);
+  --bs-link-color-rgb: 36, 116, 73;
+}
+
+.fa-contenedor {
+  max-width: 1280px;
+}
+
+.fa-titulo {
+  font-family: var(--fa-titulo);
+  font-weight: 600;
+  letter-spacing: -0.035em;
+}
+
+.fa-superficie {
+  background: var(--fa-superficie);
+  border: 1px solid var(--fa-borde);
+  border-radius: var(--fa-radio);
+}
+
+.btn-fa {
+  --bs-btn-color: var(--fa-bosque);
+  --bs-btn-bg: var(--fa-lima);
+  --bs-btn-border-color: var(--fa-lima);
+  --bs-btn-hover-color: var(--fa-bosque);
+  --bs-btn-hover-bg: #f0f9bd;
+  --bs-btn-hover-border-color: #f0f9bd;
+  --bs-btn-focus-shadow-rgb: 228, 243, 147;
+  --bs-btn-active-color: var(--fa-bosque);
+  --bs-btn-active-bg: #d6e87b;
+  --bs-btn-active-border-color: #d6e87b;
+  min-height: 2.75rem;
+  padding-inline: 1.15rem;
+  align-content: center;
+  font-weight: 650;
+}
+
+.form-select:focus {
+  border-color: var(--fa-acento);
+  box-shadow: 0 0 0 0.25rem rgb(36 116 73 / 20%);
+}
+
+:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 3px;
+}

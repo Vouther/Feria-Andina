@@ -20,7 +20,9 @@ function esCooperativa(valor: unknown): valor is Cooperativa {
   )
 }
 
-export async function consultarCooperativas(signal: AbortSignal): Promise<Cooperativa[]> {
+export async function consultarCooperativas(
+  signal: AbortSignal,
+): Promise<Cooperativa[]> {
   const respuesta = await fetch('/api/cooperativas', { signal })
   if (!respuesta.ok) throw new Error('No se pudieron cargar las cooperativas')
 

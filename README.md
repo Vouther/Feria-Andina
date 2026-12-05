@@ -32,13 +32,15 @@ Para detener PostgreSQL conservando sus datos, ejecutá `docker compose stop pos
 
 ## Catálogo
 
-En la página principal, ingresá el ID de una cooperativa del catálogo y seleccioná **Ver catálogo**. Para montar el componente desde otra pantalla, importá `Catalogo` de `web/src/modulos/catalogo/Catalogo.tsx` y usalo dentro del `Provider` del almacén existente:
+En la página principal, elegí una cooperativa por nombre. El selector consulta `/api/cooperativas` y la ficha muestra su nombre, ID y estado. Para montar el componente desde otra pantalla, importá `Catalogo` de `web/src/modulos/catalogo/Catalogo.tsx` y usalo dentro del `Provider` del almacén existente:
 
 ```tsx
 <Catalogo cooperativaId={7} />
 ```
 
 El catálogo solicita la página 1 a `/api/productos` con el ID seleccionado. La respuesta contiene `{ productos }` y cada producto tiene `id`, `nombre`, `precio` como cadena decimal y `stock` como entero no negativo o `null`. Un `0` se muestra como **Sin stock** y `null` como **Stock no informado**. En una base que ya tiene las tablas del catálogo, aplicá `002_stock_productos.sql` para incorporar este campo.
+
+Consultá la [guía de diseño de Feria Andina](docs/diseno-feria-andina.md) para reutilizar los estilos en otras pantallas.
 
 ## Estructura
 

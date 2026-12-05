@@ -19,6 +19,8 @@ rutasCooperativas.get('/cooperativas', async (_solicitud, respuesta) => {
     respuesta.json({ cooperativas })
   } catch (error) {
     console.error('Error al consultar las cooperativas:', error)
-    respuesta.status(503).json({ error: 'No se pudieron consultar las cooperativas' })
+    respuesta
+      .status(503)
+      .json({ error: 'No se pudieron consultar las cooperativas' })
   }
 })

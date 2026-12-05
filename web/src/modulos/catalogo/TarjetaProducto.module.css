@@ -1,18 +1,40 @@
 .tarjeta {
-  padding: 1rem;
-  border: 1px solid #c7d0c4;
-  border-radius: 0.5rem;
-  color: #1b2b20;
-  background: #f7faf5;
+  overflow: hidden;
 }
 
-.nombre,
-.precio,
-.disponibilidad {
+.foto {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 3 / 2;
+  object-fit: cover;
+  background: var(--fa-hoja);
+}
+
+.nombre {
   margin: 0;
+  font-size: 1.02rem;
+  font-weight: 700;
+  overflow-wrap: anywhere;
 }
 
 .precio {
-  margin-block: 0.5rem;
+  margin: 0;
+  color: var(--fa-acento);
+  font-size: 1.2rem;
+  font-weight: 750;
+}
+
+.disponibilidad {
+  padding: 0.32rem 0.65rem;
+  border-radius: 1rem;
+  background: var(--fa-fondo);
+  color: var(--fa-secundario);
+  font-size: 0.75rem;
   font-weight: 600;
+}
+
+.disponible {
+  background: var(--fa-hoja);
+  color: var(--fa-bosque);
 }

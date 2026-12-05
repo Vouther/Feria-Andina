@@ -1,0 +1,140 @@
+.cabecera {
+  padding-block: 0.8rem;
+  background: var(--fa-bosque);
+  color: var(--fa-superficie);
+}
+
+.cabecera a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.cabecera nav a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  font-size: clamp(0.78rem, 2vw, 0.95rem);
+}
+
+.cabecera nav .activo,
+.cabecera a:hover {
+  color: var(--fa-lima);
+}
+
+.marca {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.65rem;
+  font-family: var(--fa-titulo);
+  font-size: clamp(1.05rem, 3vw, 1.55rem);
+  font-weight: 700;
+}
+
+.simbolo {
+  display: grid;
+  width: 2.3rem;
+  height: 2.3rem;
+  place-items: center;
+  flex-shrink: 0;
+  border-radius: 0.72rem;
+  background: var(--fa-lima);
+  color: var(--fa-bosque);
+}
+
+.portada {
+  position: relative;
+  display: grid;
+  overflow: hidden;
+  border-radius: calc(var(--fa-radio) + 0.5rem);
+  background: var(--fa-bosque);
+  color: var(--fa-superficie);
+}
+
+.presentacion {
+  align-self: center;
+  padding: clamp(1.5rem, 4.2vw, 4rem);
+}
+
+.presentacion h1 {
+  max-width: 12ch;
+  margin-bottom: 1rem;
+  font-size: clamp(2.5rem, 5.5vw, 5.15rem);
+  line-height: 0.99;
+}
+
+.presentacion p {
+  max-width: 36ch;
+  color: var(--fa-hoja);
+}
+
+.presentacion .rubro {
+  margin-bottom: 0.7rem;
+  color: var(--fa-lima);
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.13em;
+  text-transform: uppercase;
+}
+
+.foto {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 16rem;
+  object-fit: cover;
+}
+
+.panel select {
+  min-height: 2.75rem;
+  background-color: var(--fa-fondo);
+  border-color: var(--fa-borde);
+}
+
+.ficha {
+  margin-top: 1.25rem;
+  padding: 1rem;
+  border-radius: 0.85rem;
+  background: var(--fa-hoja);
+  color: var(--fa-bosque);
+  overflow-wrap: anywhere;
+}
+
+.ficha > i {
+  display: inline-block;
+  margin-bottom: 0.4rem;
+  font-size: 1.25rem;
+}
+
+.ficha dl div {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+  font-size: 0.875rem;
+}
+
+.ficha dd {
+  margin: 0;
+  text-align: end;
+}
+
+.pie {
+  padding-block: 1.25rem;
+  border-top: 1px solid var(--fa-borde);
+  color: var(--fa-secundario);
+  font-size: 0.875rem;
+}
+
+@media (min-width: 768px) {
+  .portada {
+    grid-template-columns: 48% 52%;
+    min-height: 23rem;
+  }
+
+  .foto {
+    position: absolute;
+    inset: 0 0 0 48%;
+    width: 52%;
+    height: 100%;
+    max-height: none;
+  }
+}

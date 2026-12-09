@@ -1,0 +1,120 @@
+openapi: 3.1.0
+info:
+  title: Feria Andina · API de productos
+  version: 0.1.0
+  description: >-
+    Operaciones de catálogo incluidas en este contrato. El módulo de pedidos
+    sigue pendiente de implementación. Su diseño está en api-pedidos.md.
+servers:
+  - url: http://127.0.0.1:3000
+    description: API local
+paths:
+  /api/productos:
+    get:
+      operationId: listarProductos
+      summary: Listar productos de una cooperativa
+      description: >-
+        Devuelve hasta 20 productos, en orden ascendente por ID. Si el ID de
+        cooperativa no existe o la página no tiene resultados, devuelve una
+        colección vacía con HTTP 200. Cada parámetro se admite una sola vez.
+      parameters:
+        - name: cooperativaId
+          in: query
+          required: true
+          description: Identificador enviado como dígitos decimales.
+          schema:
+            $ref: '#/components/schemas/EnteroPositivoSeguro'
+          example: 7
+        - name: pagina
+          in: query
+          required: false
+          description: Página desde 1, enviada como dígitos decimales.
+          schema:
+            $ref: '#/components/schemas/EnteroPositivoSeguro'
+            default: 1
+          example: 2
+      responses:
+        '200':
+          description: Página del catálogo.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ListaProductos'
+              examples:
+                conProductos:
+                  value:
+                    productos:
+                      - id: '21'
+                        nombre: Quinoa
+                        precio: '1250.50'
+                        stock: 8
+                      - id: '22'
+                        nombre: Amaranto
+                        precio: '950.00'
+                        stock: 0
+                      - id: '23'
+                        nombre: Maíz
+                        precio: '850.50'
+                        stock: null
+                vacia:
+                  value:
+                    productos: []
+        '400':
+          description: Falta cooperativaId o se recibió un parámetro inválido o repetido.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorApi'
+              examples:
+                cooperativaInvalida:
+                  value:
+                    error: cooperativaId debe ser un entero positivo
+                paginaInvalida:
+                  value:
+                    error: pagina debe ser un entero positivo
+        '503':
+          description: No se pudo consultar PostgreSQL.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorApi'
+              example:
+                error: No se pudieron consultar los productos
+components:
+  schemas:
+    EnteroPositivoSeguro:
+      type: integer
+      minimum: 1
+      maximum: 9007199254740991
+    ListaProductos:
+      type: object
+      required: [productos]
+      properties:
+        productos:
+          type: array
+          maxItems: 20
+          items:
+            $ref: '#/components/schemas/Producto'
+    Producto:
+      type: object
+      required: [id, nombre, precio, stock]
+      properties:
+        id:
+          type: string
+          description: Identificador de PostgreSQL serializado como cadena.
+        nombre:
+          type: string
+        precio:
+          type: string
+          pattern: '^[0-9]+\.[0-9]{2}$'
+          description: Precio de lista en ARS, devuelto como cadena decimal.
+        stock:
+          type: [integer, 'null']
+          minimum: 0
+          description: Unidades disponibles o null cuando el stock no está informado.
+    ErrorApi:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: string

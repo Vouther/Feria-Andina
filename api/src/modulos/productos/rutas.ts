@@ -40,6 +40,23 @@ function validarConsultaProductos(
   return { cooperativaId, pagina }
 }
 
+async function listarProductos(
+  cooperativaId: number,
+  pagina: number,
+): Promise<ProductoListado[]> {
+  const desplazamiento = BigInt(pagina - 1) * BigInt(productosPorPagina)
+  const { rows } = await baseDatos.query<ProductoListado>(
+    `SELECT id::text AS id, nombre, precio_lista_actual::text AS precio, stock
+     FROM productos
+     WHERE cooperativa_id = $1
+     ORDER BY productos.id ASC
+     LIMIT $2 OFFSET $3`,
+    [cooperativaId, productosPorPagina, desplazamiento],
+  )
+
+  return rows
+}
+
 export const rutasProductos = Router()
 
 rutasProductos.get('/productos', async (solicitud, respuesta) => {
@@ -54,18 +71,9 @@ rutasProductos.get('/productos', async (solicitud, respuesta) => {
   }
 
   const { cooperativaId, pagina } = parametros
-  const desplazamiento = BigInt(pagina - 1) * BigInt(productosPorPagina)
 
   try {
-    const { rows: productos } = await baseDatos.query<ProductoListado>(
-      `SELECT id::text AS id, nombre, precio_lista_actual::text AS precio, stock
-       FROM productos
-       WHERE cooperativa_id = $1
-       ORDER BY productos.id ASC
-       LIMIT $2 OFFSET $3`,
-      [cooperativaId, productosPorPagina, desplazamiento],
-    )
-
+    const productos = await listarProductos(cooperativaId, pagina)
     respuesta.json({ productos })
   } catch (error) {
     console.error('Error al consultar los productos:', error)

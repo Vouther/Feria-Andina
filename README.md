@@ -2,21 +2,36 @@
 
 ## Requisitos
 
-- Node.js 24 LTS o una versión LTS posterior, con npm 11 o superior.
+- Node.js 24 LTS desde `24.11.1`, o una versión LTS posterior, con npm 11 o superior.
 - Git y Docker Desktop con Docker Compose v2 para ejecutar PostgreSQL localmente.
+- PowerShell en Windows para el flujo de credenciales y los comandos de esta guía.
+- Acceso al registro de npm para la primera instalación y puertos locales libres `5433` (PostgreSQL), `3000` (API) y `5173` (web).
 
 ## Desarrollo local
 
-Desde la raíz del repositorio, con Docker Desktop iniciado, ejecutá en PowerShell:
+### 1. Instalar dependencias
+
+Desde la raíz del repositorio, ejecutá `npm.cmd ci`. El `package-lock.json` de la raíz instala los workspaces `api/` y `web/` en una sola operación.
 
 ```powershell
 npm.cmd ci
-$archivo = Join-Path $env:LOCALAPPDATA 'FeriaAndina\postgres-password.dpapi'
 ```
 
-Solo para una base local nueva, generá la credencial cifrada si todavía no existe. Si ya tenés un volumen con datos, usá la credencial que corresponda al rol existente.
+### 2. Configurar las variables
+
+⚠️ COMPLETAR · El repo no tiene un `.env.example`. Los comandos siguientes configuran la terminal directamente.
+
+| Variable                   | Uso                                                                                                             |
+| -------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| `FERIA_DB_PASSWORD`        | Contraseña de PostgreSQL local. Compose la monta como secreto y la API la usa para conectar a `127.0.0.1:5433`. |
+| `COMPOSE_DISABLE_ENV_FILE` | Usá `1` para que Compose tome la configuración de la terminal.                                                  |
+| `DATABASE_URL`             | Opcional. Tiene prioridad sobre la configuración local de la API y permite conectar a otra base.                |
+| `HOST`, `PORT`             | Opcionales para la API. Por defecto usa `127.0.0.1:3000`. Vite reenvía `/api/` a ese puerto.                    |
+
+Solo para una base local nueva, generá la credencial cifrada si todavía no existe. Para un volumen con datos, cargá la credencial correspondiente al rol existente.
 
 ```powershell
+$archivo = Join-Path $env:LOCALAPPDATA 'FeriaAndina\postgres-password.dpapi'
 if (-not (Test-Path -LiteralPath $archivo)) {
   [void][IO.Directory]::CreateDirectory((Split-Path -Parent $archivo))
   $bytes = New-Object byte[] 32
@@ -41,7 +56,9 @@ $env:FERIA_DB_PASSWORD = [Net.NetworkCredential]::new('', $segura).Password
 $env:COMPOSE_DISABLE_ENV_FILE = '1'
 ```
 
-Levantá PostgreSQL desde la terminal donde cargaste la credencial:
+### 3. Levantar PostgreSQL y aplicar el esquema
+
+Con Docker Desktop iniciado, ejecutá desde la terminal donde cargaste la credencial:
 
 ```powershell
 docker compose up -d --wait postgres
@@ -56,11 +73,35 @@ Get-Content -Encoding UTF8 -Raw api/sql/002_stock_productos.sql |
   docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U feria -d feria_andina
 ```
 
-Abrí dos terminales en la raíz. En la primera cargá la credencial como se indica arriba y ejecutá `npm.cmd run dev:api`. En la segunda ejecutá `npm.cmd run dev:web`. Abrí <http://127.0.0.1:5173> para ver el catálogo. La ruta <http://127.0.0.1:3000/api/salud> devuelve HTTP 200 si la base responde y HTTP 503 si está inaccesible.
+En una base recién inicializada, las tablas están vacías. ⚠️ COMPLETAR · El repo todavía no tiene un comando para cargar datos de ejemplo.
 
-Vite reenvía `/api/` al puerto `3000` en desarrollo. La API usa PostgreSQL en `127.0.0.1:5433` y toma la contraseña de `FERIA_DB_PASSWORD`. La credencial se guarda cifrada con DPAPI en el perfil local de Windows. Compose la monta como secreto. Para usar otra instancia, exportá `DATABASE_URL` en la terminal de la API antes de arrancarla.
+### 4. Levantar la API y la web
+
+Desde la raíz, en la terminal con la credencial cargada, ejecutá:
+
+```powershell
+npm.cmd run dev:api
+```
+
+En otra terminal, también desde la raíz, ejecutá:
+
+```powershell
+npm.cmd run dev:web
+```
+
+Abrí <http://127.0.0.1:5173> para ver el catálogo. La ruta <http://127.0.0.1:3000/api/salud> devuelve `200` si la base responde y `503` si está inaccesible.
 
 Para detener PostgreSQL conservando sus datos, ejecutá `docker compose stop postgres` desde la terminal donde cargaste la credencial.
+
+### Puertos ocupados
+
+Si ya está corriendo otra copia, liberá los puertos antes de seguir el flujo por defecto. Para verificar una copia en paralelo, usá otro proyecto de Compose y otro puerto publicado para PostgreSQL. Apuntá `DATABASE_URL` a esa base y usá `PORT` para cambiar el puerto de la API.
+
+Para cambiar solo el puerto web, ejecutá `npm.cmd run dev --workspace web -- --port 15173`. Si también cambiaste el puerto de la API, ajustá el destino de `/api/` en una configuración alternativa de Vite. Con la ruta absoluta de esa configuración en `$configVite`, ejecutá:
+
+```powershell
+npm.cmd run dev --workspace web -- --config $configVite --configLoader native --port 15173
+```
 
 ## Catálogo
 
@@ -72,11 +113,12 @@ En la página principal, elegí una cooperativa por nombre. El selector consulta
 
 El catálogo solicita la página 1 a `/api/productos` con el ID seleccionado. La respuesta contiene `{ productos }` y cada producto tiene `id`, `nombre`, `precio` como cadena decimal y `stock` como entero no negativo o `null`. Un `0` se muestra como **Sin stock** y `null` como **Stock no informado**. En una base que ya tiene las tablas del catálogo, aplicá `002_stock_productos.sql` para incorporar este campo.
 
-Consultá la [documentación del catálogo](docs/catalogo.md) para ver los parámetros, errores de la API, flujo de Redux y pruebas. La [guía de diseño de Feria Andina](docs/diseno-feria-andina.md) explica cómo reutilizar los estilos en otras pantallas.
+Consultá la [documentación del catálogo](docs/catalogo.md) para ver el flujo de Redux y las pruebas, el [OpenAPI](docs/openapi.yaml) para el contrato público de productos y la [guía de diseño](docs/diseno-feria-andina.md) para reutilizar los estilos. El [contrato de pedidos](docs/api-pedidos.md) describe un módulo pendiente de implementación.
 
 ## Estructura
 
 ```text
+api/sql/               Scripts de esquema del catálogo
 api/src/
 ├── infraestructura/   Conexiones a servicios externos
 ├── modulos/            Rutas y lógica agrupadas por dominio
@@ -86,16 +128,25 @@ web/src/
 ├── app/                Composición de React y configuración de Redux
 ├── modulos/            Componentes y datos agrupados por dominio
 └── main.tsx            Punto de entrada de React
+docs/                  Contratos, guías y bitácoras
 ```
 
 Cada workspace declara sus dependencias. El `package-lock.json` de la raíz fija la instalación de ambos. Mantené las reglas de negocio en el módulo al que pertenecen y mové código a una carpeta compartida cuando tenga varios consumidores.
 
-## Verificaciones
+## Tests y verificaciones
+
+Ejecutá estos comandos desde la raíz después de instalar las dependencias. Las suites automatizadas simulan la base de datos o las respuestas HTTP.
+
+```powershell
+npm.cmd test --workspace api
+npm.cmd test --workspace web
+```
 
 - `npm.cmd run check` verifica tipos, ESLint y formato.
-- `npm.cmd test --workspace api` ejecuta las pruebas HTTP de la API.
-- `npm.cmd test --workspace web` ejecuta las pruebas web, incluidas las de React Testing Library para el catálogo.
+- `npm.cmd run typecheck` y `npm.cmd run lint` ejecutan esas verificaciones por separado.
 - `npm.cmd run build` genera `api/dist/` y `web/dist/`.
 - `npm.cmd run format` aplica el formato del proyecto.
+
+El formato del proyecto usa finales de línea LF. Si Git entrega archivos con CRLF en Windows, `npm.cmd run format:check -- --end-of-line auto` permite distinguir esas diferencias de otros problemas de formato.
 
 Usá [Conventional Commits](https://www.conventionalcommits.org/es/v1.0.0/) para los mensajes de commit.

@@ -142,8 +142,8 @@ npm.cmd test --workspace api
 npm.cmd test --workspace web
 ```
 
-- `npm.cmd run check` verifica tipos, ESLint y formato.
-- `npm.cmd run typecheck` y `npm.cmd run lint` ejecutan esas verificaciones por separado.
+- `npm.cmd run check` ejecuta ESLint y luego los tests de `api` y `web`. Devuelve error si falla algún paso.
+- `npm.cmd run typecheck`, `npm.cmd run lint` y `npm.cmd run format:check` se pueden ejecutar por separado.
 - `npm.cmd run build` genera `api/dist/` y `web/dist/`.
 - `npm.cmd run format` aplica el formato del proyecto.
 

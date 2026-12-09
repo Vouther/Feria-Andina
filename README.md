@@ -40,7 +40,7 @@ En la página principal, elegí una cooperativa por nombre. El selector consulta
 
 El catálogo solicita la página 1 a `/api/productos` con el ID seleccionado. La respuesta contiene `{ productos }` y cada producto tiene `id`, `nombre`, `precio` como cadena decimal y `stock` como entero no negativo o `null`. Un `0` se muestra como **Sin stock** y `null` como **Stock no informado**. En una base que ya tiene las tablas del catálogo, aplicá `002_stock_productos.sql` para incorporar este campo.
 
-Consultá la [guía de diseño de Feria Andina](docs/diseno-feria-andina.md) para reutilizar los estilos en otras pantallas.
+Consultá la [documentación del catálogo](docs/catalogo.md) para ver los parámetros, errores de la API, flujo de Redux y pruebas. La [guía de diseño de Feria Andina](docs/diseno-feria-andina.md) explica cómo reutilizar los estilos en otras pantallas.
 
 ## Estructura
 

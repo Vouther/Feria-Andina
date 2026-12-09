@@ -68,8 +68,8 @@ y mantené el trabajo en el nivel de diseño.
 
 Entregá un árbol de archivos propuesto y una tabla breve con la
 responsabilidad de cada archivo.
-- **Qué revisé:** El patrón del endpoint de salud. `api/src/app.ts` monta un router con prefijo y el módulo declara rutas relativas. En el diseño de pedidos, el prefijo `/api/pedidos` y las rutas `POST /`, `GET /:id` y `PATCH /:id/estado` reproducen los endpoints del paso 2.
-- **Qué corregí y por qué:** En la consolidación quedaron explícitas las responsabilidades de montaje, manejo HTTP, reglas de pedidos y acceso a PostgreSQL. Así se registró dónde aplicar las transacciones por cooperativa y las transiciones atómicas. **Pendiente de completar:** falta constancia de una corrección o aprobación independiente de este paso.
+- **Qué revisé:** Comparé la propuesta con los módulos de salud, productos y cooperativas. Verifiqué que montar el router en `/api/pedidos` y declarar `POST /`, `GET /:id` y `PATCH /:id/estado` dentro del módulo reproduce las rutas del paso 2 y sigue el patrón de Express del repositorio.
+- **Qué corregí y por qué:** La revisión confirmó la ubicación en `api/src/modulos/pedidos/`. Se precisaron las responsabilidades de `rutas.ts`, `validaciones.ts`, `controladores.ts` y `servicios.ts` para que se pueda seguir cada solicitud desde la validación hasta la respuesta HTTP. Las transacciones por cooperativa y los cambios de estado quedaron a cargo del servicio, con el pool de PostgreSQL existente. Esa separación sirvió para asignar cada validación en el paso 4.
 
 ### Paso 4 · Validaciones y errores
 
@@ -91,14 +91,14 @@ proponé el ajuste por separado para que el equipo lo revise.
 
 Entregá una matriz Markdown con endpoint, condición, capa,
 código HTTP y ejemplo de respuesta. No implementes código ni tests.
-- **Qué revisé:** Que las validaciones del contrato respetaran el modelo y los permisos aprobados, y que los cuerpos de error conservaran la propiedad `error` del 404 general de Express. Contrasté el `201` cuando se crea algún pedido con los errores por grupo, y el `409` para una transición prohibida con el `422` para un estado fuera del catálogo.
-- **Qué corregí y por qué:** La consolidación hizo explícito qué se valida antes de crear pedidos, qué se valida por cooperativa y cómo se aplican los permisos y las transiciones. Esa distinción permite informar un fallo parcial sin perder los pedidos exitosos. **Pendiente de completar:** falta constancia de una corrección o aprobación independiente de este paso.
+- **Qué revisé:** Crucé el modelo, las rutas y las capas propuestas para distinguir la validación de entrada, los permisos y los errores de cada cooperativa. Verifiqué el formato `{ error: string }` e identifiqué dos casos que necesitaban una decisión explícita: producto inexistente y disponibilidad de stock al confirmar.
+- **Qué corregí y por qué:** El equipo eligió `404` para el grupo cuando un producto no existe, con un mensaje que pide revisar los ítems. También confirmó el `404` general cuando, después de procesar los grupos, no se crea ningún pedido, y el `201` si se crea al menos uno.git `fallidos` conserva el motivo de cada cooperativa. Se acordó rechazar al crear los productos con stock sin informar y verificar y descontar el stock al confirmar, en la misma transacción que cambia el estado. Si el stock es insuficiente o deja de estar informado, la confirmación devuelve `409`, el pedido sigue pendiente y el inventario queda intacto.
 
 ### Paso 5 · Consolidación del diseño
 
 - **Prompt:** Integrar las cuatro versiones en `docs/api-pedidos.md` bajo Modelo de datos, Contrato de endpoints, Estructura en Express y Validaciones y errores. Verificar rutas, campos, estados y códigos HTTP, conservar lo aprobado y señalar al final cualquier discrepancia pendiente.
-- **Qué revisé:** La correspondencia entre rutas públicas y relativas, los campos del modelo y sus nombres en JSON, el estado inicial, las transiciones, las respuestas HTTP y los seis ejemplos JSON.
-- **Qué corregí y por qué:** Reorganicé el documento y explicité la correspondencia entre los campos de la base y los de la API. Dejé al final las definiciones que faltan para implementar el contrato: el formato de los identificadores, el mecanismo para verificar la autenticación y el rol de administrador, y el origen del descuento vigente.
+- **Qué revisé:** La correspondencia entre rutas públicas y relativas, los campos del modelo y sus nombres en JSON, el estado inicial, las transiciones y las respuestas HTTP. En la última revisión verifiqué los ocho ejemplos JSON, incluidos el `404` sin pedidos creados y el `409` por stock insuficiente.
+- **Qué corregí y por qué:** Reorganicé el documento y explicité la correspondencia entre los campos de la base y los de la API. En una revisión posterior integré las decisiones del paso 4 en el modelo, el contrato, la estructura y la tabla de errores para que todas las secciones describieran el mismo comportamiento. Quedaron pendientes el formato de los identificadores, el mecanismo para verificar la autenticación y el rol de administrador, y el origen del descuento vigente.
 
 ## Una decisión que tomó el equipo (y no la IA)
 

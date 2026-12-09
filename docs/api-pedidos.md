@@ -8,12 +8,12 @@ Pagos y envíos quedan fuera del MVP de pedidos descrito en este documento.
 
 ### Entidades
 
-| Entidad           | Campos principales                                                                                                               | Clave primaria              | Claves foráneas y restricciones                                                                                                                                                                               |
-| ----------------- | -------------------------------------------------------------------------------------------------------------------------------- | --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `cooperativas`    | `id`, `nombre`, `activa`                                                                                                         | `id`                        | Nombre obligatorio y no vacío.                                                                                                                                                                                |
-| `productos`       | `id`, `cooperativa_id`, `nombre`, `precio_lista_actual`, `activo`                                                                | `id`                        | `cooperativa_id` referencia a `cooperativas.id`. Precio de lista no negativo. Se restringe el borrado de productos incluidos en pedidos.                                                                      |
-| `pedidos`         | `id`, `usuario_id`, `cooperativa_id`, `creado_en`, `estado`                                                                      | `id`                        | `usuario_id` referencia a `usuarios.id` y `cooperativa_id` a `cooperativas.id`. Ambos son obligatorios. Cada pedido se guarda con al menos una línea y con estado inicial `pendiente_confirmacion`.           |
-| `detalle_pedidos` | `pedido_id`, `producto_id`, `cooperativa_id`, `cantidad`, `precio_lista_unitario`, `descuento_aplicado`, `precio_unitario_final` | `pedido_id` + `producto_id` | `pedido_id` + `cooperativa_id` referencia a `pedidos` y `producto_id` + `cooperativa_id` a `productos`. La cantidad es un entero mayor a cero. El descuento va de `0` a `1`, con `0` cuando no hay descuento. |
+| Entidad           | Campos principales                                                                                                               | Clave primaria              | Claves foráneas y restricciones                                                                                                                                                                                  |
+| ----------------- | -------------------------------------------------------------------------------------------------------------------------------- | --------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `cooperativas`    | `id`, `nombre`, `activa`                                                                                                         | `id`                        | Nombre obligatorio y no vacío.                                                                                                                                                                                   |
+| `productos`       | `id`, `cooperativa_id`, `nombre`, `precio_lista_actual`, `activo`, `stock`                                                       | `id`                        | `cooperativa_id` referencia a `cooperativas.id`. Precio de lista no negativo. `stock` admite un entero no negativo o `null` cuando no está informado. Se restringe el borrado de productos incluidos en pedidos. |
+| `pedidos`         | `id`, `usuario_id`, `cooperativa_id`, `creado_en`, `estado`                                                                      | `id`                        | `usuario_id` referencia a `usuarios.id` y `cooperativa_id` a `cooperativas.id`. Ambos son obligatorios. Cada pedido se guarda con al menos una línea y con estado inicial `pendiente_confirmacion`.              |
+| `detalle_pedidos` | `pedido_id`, `producto_id`, `cooperativa_id`, `cantidad`, `precio_lista_unitario`, `descuento_aplicado`, `precio_unitario_final` | `pedido_id` + `producto_id` | `pedido_id` + `cooperativa_id` referencia a `pedidos` y `producto_id` + `cooperativa_id` a `productos`. La cantidad es un entero mayor a cero. El descuento va de `0` a `1`, con `0` cuando no hay descuento.    |
 
 Las claves foráneas compuestas del detalle garantizan que el pedido y el producto pertenezcan a la misma cooperativa. En PostgreSQL, cada par referenciado de `id` y `cooperativa_id` debe ser único en su tabla.
 
@@ -33,6 +33,8 @@ El subtotal de una línea se calcula multiplicando la cantidad por el precio uni
 
 Cada pedido se guarda con sus líneas en una transacción independiente. Si falla la creación del pedido de una cooperativa, se revierte ese pedido y se conservan los que se crearon correctamente. El resultado del carrito informa los pedidos creados y las cooperativas para las que falló la operación.
 
+Un producto con `stock: null` impide crear el pedido de su cooperativa. La creación de un pedido en `pendiente_confirmacion` deja el inventario intacto. Al confirmar, se verifica que todos los productos tengan stock informado y suficiente. La verificación, el descuento de inventario y el cambio de estado se ejecutan en una misma transacción. Si algún producto no cumple la condición, el pedido sigue en `pendiente_confirmacion` y el inventario queda intacto.
+
 ### Estados y permisos
 
 | Estado                   | Significado                                                                                                | Destinos permitidos       |
@@ -41,7 +43,7 @@ Cada pedido se guarda con sus líneas en una transacción independiente. Si fall
 | `confirmado`             | La cooperativa aceptó el pedido. Su estado, líneas, cantidades y precios quedan cerrados a modificaciones. | Ninguno                   |
 | `rechazado`              | La cooperativa decidió no aceptar el pedido.                                                               | Ninguno                   |
 
-El comprador puede crear pedidos a su nombre y consultar sus propios pedidos. El administrador de una cooperativa puede consultar y cambiar el estado de los pedidos de su propia cooperativa. Si ese administrador solicita el estado vigente, la API devuelve `200` con ese estado y el pedido queda intacto.
+El comprador puede crear pedidos a su nombre y consultar sus propios pedidos. El administrador de una cooperativa puede consultar y cambiar el estado de los pedidos de su propia cooperativa. Si ese administrador solicita el estado vigente, la API devuelve `200` con ese estado y conserva el pedido y el inventario intactos.
 
 ## Contrato de endpoints
 
@@ -53,7 +55,9 @@ Las tres operaciones requieren autenticación. La API obtiene el `usuarioId` del
 | Consultar un pedido            | `GET /api/pedidos/:id`          | `id` en la ruta. Sin body ni parámetros de consulta.                                                                                                                                                                                                                                                           | `200` con el pedido completo, sus líneas, precios históricos y total.                                                                                                             |
 | Cambiar el estado              | `PATCH /api/pedidos/:id/estado` | `id` en la ruta. Body JSON con `estado`, el estado de destino. Sin parámetros de consulta.                                                                                                                                                                                                                     | `200` con `id` y `estado`.                                                                                                                                                        |
 
-Al crear los pedidos, la API valida que cada producto pertenezca a la cooperativa indicada y calcula los precios y descuentos con sus propios datos. Los elementos de `pedidos` tienen la misma forma que la respuesta de consulta. Cada elemento de `fallidos` contiene `cooperativaId`, `codigoHttp` y `error`.
+Al crear los pedidos, la API valida que cada producto exista, pertenezca a la cooperativa indicada y tenga stock informado. Calcula los precios y descuentos con sus propios datos. Los elementos de `pedidos` tienen la misma forma que la respuesta de consulta. Cada elemento de `fallidos` contiene `cooperativaId`, `codigoHttp` y `error`.
+
+Una vez procesados los grupos, `POST` devuelve `201` si se creó por lo menos un pedido y `404` si ninguno se creó. El HTTP de la respuesta describe el resultado del carrito. El `codigoHttp` incluido en `fallidos` indica el motivo de cada grupo.
 
 La representación JSON usa `usuarioId`, `cooperativaId` y `creadoEn` para `usuario_id`, `cooperativa_id` y `creado_en`. Cada elemento de `lineas` expone `productoId`, `cantidad`, `precioListaUnitario`, `descuentoAplicado` y `precioUnitarioFinal`. La cabecera identifica el pedido y la cooperativa de esas líneas. `total` se calcula con las líneas y `moneda` se informa como valor fijo.
 
@@ -112,6 +116,26 @@ Respuesta `201` con un pedido creado y un grupo que falló.
 }
 ```
 
+Respuesta `404` si ninguno de los grupos generó un pedido.
+
+```json
+{
+  "error": "No se pudo crear ningún pedido",
+  "fallidos": [
+    {
+      "cooperativaId": "coop-1",
+      "codigoHttp": 404,
+      "error": "El producto no existe. Revisá los ítems del pedido."
+    },
+    {
+      "cooperativaId": "coop-2",
+      "codigoHttp": 422,
+      "error": "El producto no tiene stock informado. Revisá los ítems del pedido."
+    }
+  ]
+}
+```
+
 #### Consulta por ID
 
 Respuesta `200` de `GET /api/pedidos/ped-1`.
@@ -164,6 +188,14 @@ Respuesta `409` si después se intenta rechazar el pedido confirmado.
 }
 ```
 
+Respuesta `409` si un pedido pendiente no se puede confirmar por falta de disponibilidad.
+
+```json
+{
+  "error": "Stock insuficiente"
+}
+```
+
 ## Estructura en Express
 
 El diseño sigue el patrón de `GET /api/salud`. `api/src/app.ts` monta el router del módulo con un prefijo y el router declara las rutas relativas. Para pedidos, el montaje previsto es `/api/pedidos`, antes del 404 general.
@@ -172,7 +204,7 @@ El diseño sigue el patrón de `GET /api/salud`. `api/src/app.ts` monta el route
 | --------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `api/src/app.ts`                        | Montar el router de pedidos bajo `/api/pedidos` antes del manejador 404.                                                                                                                                                                                  |
 | `api/src/modulos/pedidos/rutas.ts`      | Declarar `POST /`, `GET /:id` y `PATCH /:id/estado` mediante `Router()`. Aplicar autenticación, lectura de JSON donde corresponda, validación de entrada y control de acceso. Convertir el resultado al código HTTP y al cuerpo definidos en el contrato. |
-| `api/src/modulos/pedidos/`              | Concentrar las reglas del dominio. Crear cada pedido con sus líneas en una transacción independiente. Verificar el estado vigente y aplicar la transición de forma atómica.                                                                               |
+| `api/src/modulos/pedidos/`              | Concentrar las reglas del dominio. Crear cada pedido con sus líneas en una transacción independiente. Al confirmar, verificar el estado vigente y el stock de las líneas, descontar el inventario y cambiar el estado en una misma transacción.           |
 | `api/src/infraestructura/base-datos.ts` | Reutilizar la conexión a PostgreSQL del proyecto para consultas y transacciones.                                                                                                                                                                          |
 
 ## Validaciones y errores
@@ -180,27 +212,40 @@ El diseño sigue el patrón de `GET /api/salud`. `api/src/app.ts` monta el route
 ### Orden de validación
 
 1. Identificar al usuario autenticado. Validar el parámetro `id` o la estructura JSON requerida según la ruta. Una entrada mal formada devuelve `400`. Una cooperativa repetida en el carrito completo devuelve `422` antes de crear pedidos.
-2. En `POST`, validar por grupo la pertenencia de los productos, las cantidades y las líneas repetidas. Los errores de negocio del grupo se informan en `fallidos` con `codigoHttp: 422` y una falla temporal del grupo se informa con `codigoHttp: 503`. Si se creó algún pedido, la respuesta HTTP es `201`. Si ninguno se creó, la tabla de errores distingue el rechazo de validación de la falla temporal.
+2. En `POST`, validar por grupo la existencia y pertenencia de los productos, las cantidades, las líneas repetidas y que el stock esté informado. Registrar cada fallo según la tabla de validaciones por grupo. Al terminar, devolver `201` si algún pedido se creó o `404` si ninguno se creó.
 3. En `GET` y `PATCH`, aplicar el alcance de consulta del comprador y del administrador. Un pedido inexistente o fuera de ese alcance devuelve `404`. En `PATCH`, si el usuario puede verlo pero no administrarlo, devolver `403`.
-4. En `PATCH`, un estado ajeno al catálogo devuelve `422`. Una solicitud al estado vigente devuelve `200` sin modificar el pedido. Una transición prohibida devuelve `409`.
+4. En `PATCH`, un estado ajeno al catálogo devuelve `422`. Una solicitud al estado vigente devuelve `200` y conserva el inventario intacto. Una transición prohibida devuelve `409`. Para una transición válida a `confirmado`, devolver `409` si algún producto tiene stock insuficiente o sin informar.
 
 ### Errores esperados
 
 Los errores de pedidos usan la propiedad `error`, siguiendo el formato del 404 general definido en `api/src/app.ts`.
 
-| Aplica a       | HTTP  | Cuándo                                                                                                                                                                                | Cuerpo JSON                                                                                                                       |
-| -------------- | ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| Todos          | `401` | Falta una credencial válida.                                                                                                                                                          | `{"error":"Autenticación requerida"}`                                                                                             |
-| `POST`         | `400` | El JSON es inválido o no tiene la estructura requerida.                                                                                                                               | `{"error":"Solicitud inválida"}`                                                                                                  |
-| `POST`         | `422` | La solicitud repite una cooperativa. Se rechaza antes de crear pedidos.                                                                                                               | `{"error":"Cooperativa repetida en la solicitud"}`                                                                                |
-| `POST`         | `422` | Ningún pedido se creó y todos los grupos fallaron por validación. Cada grupo incluye el motivo concreto, como cantidad inválida, producto repetido o producto ajeno a la cooperativa. | `{"error":"No se pudo crear ningún pedido","fallidos":[{"cooperativaId":"coop-1","codigoHttp":422,"error":"Cantidad inválida"}]}` |
-| `GET`, `PATCH` | `400` | El identificador no cumple el formato aceptado.                                                                                                                                       | `{"error":"Identificador de pedido inválido"}`                                                                                    |
-| `GET`, `PATCH` | `404` | El pedido no existe o queda fuera del alcance de consulta del usuario.                                                                                                                | `{"error":"Pedido no encontrado"}`                                                                                                |
-| `PATCH`        | `400` | El JSON es inválido, falta `estado` o su valor no es una cadena.                                                                                                                      | `{"error":"Solicitud inválida"}`                                                                                                  |
-| `PATCH`        | `403` | El usuario puede consultar el pedido, pero carece de permiso para cambiar su estado.                                                                                                  | `{"error":"No tenés permiso para cambiar el estado del pedido"}`                                                                  |
-| `PATCH`        | `422` | El estado solicitado queda fuera del catálogo.                                                                                                                                        | `{"error":"Estado inválido"}`                                                                                                     |
-| `PATCH`        | `409` | La transición desde el estado actual está prohibida.                                                                                                                                  | `{"error":"Transición de estado no permitida"}`                                                                                   |
-| Todos          | `503` | Una falla temporal impide completar la operación. En `POST`, aplica si no se creó ningún pedido y al menos un grupo falló por una causa temporal.                                     | `{"error":"Servicio no disponible"}`. En `POST`, se agrega `fallidos` cuando se conocen los resultados por grupo.                 |
+| Aplica a       | HTTP  | Cuándo                                                                                                                                   | Cuerpo JSON                                                                                                                                                         |
+| -------------- | ----- | ---------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Todos          | `401` | Falta una credencial válida.                                                                                                             | `{"error":"Autenticación requerida"}`                                                                                                                               |
+| `POST`         | `400` | El JSON es inválido o no tiene la estructura requerida.                                                                                  | `{"error":"Solicitud inválida"}`                                                                                                                                    |
+| `POST`         | `422` | La solicitud repite una cooperativa. Se rechaza antes de crear pedidos.                                                                  | `{"error":"Cooperativa repetida en la solicitud"}`                                                                                                                  |
+| `POST`         | `404` | Se procesaron los grupos y ninguno generó un pedido.                                                                                     | `{"error":"No se pudo crear ningún pedido","fallidos":[{"cooperativaId":"coop-1","codigoHttp":404,"error":"El producto no existe. Revisá los ítems del pedido."}]}` |
+| `GET`, `PATCH` | `400` | El identificador no cumple el formato aceptado.                                                                                          | `{"error":"Identificador de pedido inválido"}`                                                                                                                      |
+| `GET`, `PATCH` | `404` | El pedido no existe o queda fuera del alcance de consulta del usuario.                                                                   | `{"error":"Pedido no encontrado"}`                                                                                                                                  |
+| `PATCH`        | `400` | El JSON es inválido, falta `estado` o su valor no es una cadena.                                                                         | `{"error":"Solicitud inválida"}`                                                                                                                                    |
+| `PATCH`        | `403` | El usuario puede consultar el pedido, pero carece de permiso para cambiar su estado.                                                     | `{"error":"No tenés permiso para cambiar el estado del pedido"}`                                                                                                    |
+| `PATCH`        | `422` | El estado solicitado queda fuera del catálogo.                                                                                           | `{"error":"Estado inválido"}`                                                                                                                                       |
+| `PATCH`        | `409` | La transición desde el estado actual está prohibida.                                                                                     | `{"error":"Transición de estado no permitida"}`                                                                                                                     |
+| `PATCH`        | `409` | El stock de algún producto es insuficiente al confirmar.                                                                                 | `{"error":"Stock insuficiente"}`                                                                                                                                    |
+| `PATCH`        | `409` | Algún producto tiene stock sin informar al confirmar.                                                                                    | `{"error":"Stock no informado"}`                                                                                                                                    |
+| Todos          | `503` | Una falla temporal impide resolver la operación. En `POST`, aplica cuando no se puede obtener el resultado del procesamiento por grupos. | `{"error":"Servicio no disponible"}`                                                                                                                                |
+
+### Validaciones por grupo en la creación
+
+| Condición                                                         | `codigoHttp` en `fallidos` | `error`                                                            |
+| ----------------------------------------------------------------- | -------------------------- | ------------------------------------------------------------------ |
+| El `productoId` tiene formato válido, pero el producto no existe. | `404`                      | El producto no existe. Revisá los ítems del pedido.                |
+| Un producto pertenece a otra cooperativa.                         | `422`                      | El producto no pertenece a la cooperativa                          |
+| La cantidad no es un entero mayor a cero.                         | `422`                      | Cantidad inválida                                                  |
+| Se repite un producto dentro del grupo.                           | `422`                      | Producto repetido en el pedido                                     |
+| Un producto tiene `stock: null`.                                  | `422`                      | El producto no tiene stock informado. Revisá los ítems del pedido. |
+| El grupo falló por una causa temporal.                            | `503`                      | Servicio no disponible                                             |
 
 ### Pendientes de revisión
 

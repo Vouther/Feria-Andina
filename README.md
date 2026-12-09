@@ -11,7 +11,39 @@ Desde la raíz del repositorio, con Docker Desktop iniciado, ejecutá en PowerSh
 
 ```powershell
 npm.cmd ci
+$archivo = Join-Path $env:LOCALAPPDATA 'FeriaAndina\postgres-password.dpapi'
+```
+
+Solo para una base local nueva, generá la credencial cifrada si todavía no existe. Si ya tenés un volumen con datos, usá la credencial que corresponda al rol existente.
+
+```powershell
+if (-not (Test-Path -LiteralPath $archivo)) {
+  [void][IO.Directory]::CreateDirectory((Split-Path -Parent $archivo))
+  $bytes = New-Object byte[] 32
+  $generador = [Security.Cryptography.RandomNumberGenerator]::Create()
+  try {
+    $generador.GetBytes($bytes)
+    $segura = ConvertTo-SecureString ([Convert]::ToBase64String($bytes)) -AsPlainText -Force
+    ConvertFrom-SecureString $segura | Set-Content -LiteralPath $archivo -Encoding ASCII -NoNewline
+  } finally {
+    [Array]::Clear($bytes, 0, $bytes.Length)
+    $generador.Dispose()
+  }
+}
+```
+
+Cargá la credencial en la terminal que vaya a usar Docker Compose o la API:
+
+```powershell
+$archivo = Join-Path $env:LOCALAPPDATA 'FeriaAndina\postgres-password.dpapi'
+$segura = Get-Content -LiteralPath $archivo -Raw | ConvertTo-SecureString
+$env:FERIA_DB_PASSWORD = [Net.NetworkCredential]::new('', $segura).Password
 $env:COMPOSE_DISABLE_ENV_FILE = '1'
+```
+
+Levantá PostgreSQL desde la terminal donde cargaste la credencial:
+
+```powershell
 docker compose up -d --wait postgres
 ```
 
@@ -24,11 +56,11 @@ Get-Content -Encoding UTF8 -Raw api/sql/002_stock_productos.sql |
   docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U feria -d feria_andina
 ```
 
-Abrí dos terminales en la raíz. En la primera ejecutá `npm.cmd run dev:api` y en la segunda `npm.cmd run dev:web`. Abrí <http://127.0.0.1:5173> para ver el estado de la API y PostgreSQL. La ruta <http://127.0.0.1:3000/api/salud> devuelve HTTP 200 si la base responde y HTTP 503 si está inaccesible.
+Abrí dos terminales en la raíz. En la primera cargá la credencial como se indica arriba y ejecutá `npm.cmd run dev:api`. En la segunda ejecutá `npm.cmd run dev:web`. Abrí <http://127.0.0.1:5173> para ver el catálogo. La ruta <http://127.0.0.1:3000/api/salud> devuelve HTTP 200 si la base responde y HTTP 503 si está inaccesible.
 
-Vite reenvía `/api/` al puerto `3000` en desarrollo. La API usa PostgreSQL en `127.0.0.1:5433` con las credenciales de desarrollo definidas en `compose.yaml`. Para usar otra instancia, exportá `DATABASE_URL` en la terminal de la API antes de arrancarla. Las credenciales de Compose son para desarrollo local.
+Vite reenvía `/api/` al puerto `3000` en desarrollo. La API usa PostgreSQL en `127.0.0.1:5433` y toma la contraseña de `FERIA_DB_PASSWORD`. La credencial se guarda cifrada con DPAPI en el perfil local de Windows. Compose la monta como secreto. Para usar otra instancia, exportá `DATABASE_URL` en la terminal de la API antes de arrancarla.
 
-Para detener PostgreSQL conservando sus datos, ejecutá `docker compose stop postgres` en la terminal donde configuraste `COMPOSE_DISABLE_ENV_FILE`.
+Para detener PostgreSQL conservando sus datos, ejecutá `docker compose stop postgres` desde la terminal donde cargaste la credencial.
 
 ## Catálogo
 

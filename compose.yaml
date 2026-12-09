@@ -5,8 +5,10 @@ services:
     image: postgres:17
     environment:
       POSTGRES_USER: feria
-      POSTGRES_PASSWORD: feria_local
+      POSTGRES_PASSWORD_FILE: /run/secrets/feria_postgres_password
       POSTGRES_DB: feria_andina
+    secrets:
+      - feria_postgres_password
     ports:
       - '127.0.0.1:5433:5432'
     volumes:
@@ -19,3 +21,7 @@ services:
 
 volumes:
   datos_postgres:
+
+secrets:
+  feria_postgres_password:
+    environment: FERIA_DB_PASSWORD

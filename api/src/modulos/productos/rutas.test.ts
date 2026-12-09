@@ -77,3 +77,27 @@ test('rechaza pagina=0 antes de consultar PostgreSQL', async ({ mock }) => {
 
   assert.equal(consultar.mock.callCount(), 0)
 })
+
+test('devuelve 503 sin registrar los detalles del error de PostgreSQL', async ({
+  mock,
+}) => {
+  mock.method(baseDatos, 'query', async () => {
+    throw Object.assign(new Error('Mensaje ficticio de PostgreSQL'), {
+      detail: 'Detalle ficticio de prueba',
+    })
+  })
+  const registrar = mock.method(console, 'error', () => {})
+
+  await request(app).get('/api/productos?cooperativaId=7').expect(503, {
+    error: 'No se pudieron consultar los productos',
+  })
+
+  assert.equal(registrar.mock.callCount(), 1)
+  const argumentos = registrar.mock.calls[0]?.arguments
+  assert.equal(
+    argumentos?.length,
+    1,
+    'El registro solo debe incluir el mensaje fijo',
+  )
+  assert.equal(argumentos?.[0], 'Error al consultar los productos')
+})

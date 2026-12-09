@@ -75,8 +75,8 @@ rutasProductos.get('/productos', async (solicitud, respuesta) => {
   try {
     const productos = await listarProductos(cooperativaId, pagina)
     respuesta.json({ productos })
-  } catch (error) {
-    console.error('Error al consultar los productos:', error)
+  } catch {
+    console.error('Error al consultar los productos')
     respuesta
       .status(503)
       .json({ error: 'No se pudieron consultar los productos' })

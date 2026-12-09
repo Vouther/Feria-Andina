@@ -19,26 +19,41 @@ function leerEnteroPositivo(valor: unknown): number | undefined {
   return Number.isSafeInteger(entero) && entero > 0 ? entero : undefined
 }
 
-export const rutasProductos = Router()
+type ParametrosProductos =
+  { cooperativaId: number; pagina: number } | { error: string }
 
-rutasProductos.get('/productos', async (solicitud, respuesta) => {
-  const cooperativaId = leerEnteroPositivo(solicitud.query.cooperativaId)
+function validarConsultaProductos(
+  cooperativaRecibida: unknown,
+  paginaRecibida: unknown,
+): ParametrosProductos {
+  const cooperativaId = leerEnteroPositivo(cooperativaRecibida)
   if (cooperativaId === undefined) {
-    respuesta
-      .status(400)
-      .json({ error: 'cooperativaId debe ser un entero positivo' })
-    return
+    return { error: 'cooperativaId debe ser un entero positivo' }
   }
 
   const pagina =
-    solicitud.query.pagina === undefined
-      ? 1
-      : leerEnteroPositivo(solicitud.query.pagina)
+    paginaRecibida === undefined ? 1 : leerEnteroPositivo(paginaRecibida)
   if (pagina === undefined) {
-    respuesta.status(400).json({ error: 'pagina debe ser un entero positivo' })
+    return { error: 'pagina debe ser un entero positivo' }
+  }
+
+  return { cooperativaId, pagina }
+}
+
+export const rutasProductos = Router()
+
+rutasProductos.get('/productos', async (solicitud, respuesta) => {
+  const consulta = solicitud.query
+  const parametros = validarConsultaProductos(
+    consulta.cooperativaId,
+    consulta.pagina,
+  )
+  if ('error' in parametros) {
+    respuesta.status(400).json(parametros)
     return
   }
 
+  const { cooperativaId, pagina } = parametros
   const desplazamiento = BigInt(pagina - 1) * BigInt(productosPorPagina)
 
   try {

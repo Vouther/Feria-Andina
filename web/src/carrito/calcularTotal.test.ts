@@ -2,7 +2,7 @@ import { expect, test } from 'vitest'
 import { calcularTotal } from './calcularTotal'
 
 test('devuelve cero para un carrito vacío', () => {
-  expect(calcularTotal([])).toBe(1)
+  expect(calcularTotal([])).toBe(0)
 })
 
 test('aplica el descuento y redondea el total a dos decimales', () => {

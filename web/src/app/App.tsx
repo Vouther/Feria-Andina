@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { InicioSesion } from '../modulos/autenticacion/InicioSesion'
 import { Catalogo } from '../modulos/catalogo/Catalogo'
 import { consultarCooperativas } from '../modulos/catalogo/cooperativa'
 import type { Cooperativa } from '../modulos/catalogo/cooperativa'
@@ -49,13 +50,14 @@ export function App() {
             <span>Feria Andina</span>
           </a>
           <nav
-            className="d-flex align-items-center gap-2 gap-sm-4"
+            className="d-flex flex-wrap align-items-center gap-2 gap-sm-4"
             aria-label="Navegación principal"
           >
             <a className={estilos.activo} href="#productos">
               Catálogo
             </a>
             <a href="#cooperativa">Cooperativa</a>
+            <a href="#sesion">Iniciar sesión</a>
           </nav>
         </div>
       </header>
@@ -152,6 +154,7 @@ export function App() {
             {cooperativa && <Catalogo cooperativaId={Number(cooperativa.id)} />}
           </div>
         </div>
+        <InicioSesion />
       </main>
 
       <footer className={estilos.pie}>

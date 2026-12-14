@@ -64,12 +64,14 @@ Con Docker Desktop iniciado, ejecutá desde la terminal donde cargaste la creden
 docker compose up -d --wait postgres
 ```
 
-Para inicializar el catálogo que usa `GET /api/productos`, ejecutá desde la misma terminal:
+Para inicializar el catálogo y el inicio de sesión, ejecutá desde la misma terminal:
 
 ```powershell
 Get-Content -Encoding UTF8 -Raw api/sql/001_catalogo.sql |
   docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U feria -d feria_andina
 Get-Content -Encoding UTF8 -Raw api/sql/002_stock_productos.sql |
+  docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U feria -d feria_andina
+Get-Content -Encoding UTF8 -Raw api/sql/003_autenticacion.sql |
   docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U feria -d feria_andina
 ```
 
@@ -103,6 +105,27 @@ Para cambiar solo el puerto web, ejecutá `npm.cmd run dev --workspace web -- --
 npm.cmd run dev --workspace web -- --config $configVite --configLoader native --port 15173
 ```
 
+## Inicio de sesión
+
+Creá la primera cuenta desde la raíz, con la conexión de PostgreSQL ya configurada. La consola pide la contraseña sin mostrarla. El script recibe la contraseña por entrada estándar y PostgreSQL guarda su hash.
+
+```powershell
+$contrasena = Read-Host 'Contraseña de la cuenta' -AsSecureString
+$codificacionAnterior = $OutputEncoding
+try {
+  $OutputEncoding = [Text.UTF8Encoding]::new($false)
+  [Net.NetworkCredential]::new('', $contrasena).Password |
+    node api/src/modulos/autenticacion/crear-usuario.ts comprador@example.com comprador
+} finally {
+  $OutputEncoding = $codificacionAnterior
+  $contrasena.Dispose()
+}
+```
+
+Para aprovisionar una cuenta administradora, usá `cooperativa` como rol y agregá el ID de su cooperativa existente como último argumento. Abrí la web y elegí **Iniciar sesión**. La API permite cinco intentos por correo y treinta por dirección de conexión cada quince minutos. Una red detrás de un proxy comparte el límite de la dirección que ve Express.
+
+La API acepta por defecto el origen local `http://127.0.0.1:5173`. Si cambiás el puerto de Vite, definí `FERIA_WEB_ORIGEN` en la terminal de API antes de iniciarla. En producción, serví web y API bajo el mismo origen HTTPS y configurá ese origen sin barra final. La API establece una cookie `HttpOnly` de ocho horas.
+
 ## Catálogo
 
 En la página principal, elegí una cooperativa por nombre. El selector consulta `/api/cooperativas` y la ficha muestra su nombre, ID y estado. Para montar el componente desde otra pantalla, importá `Catalogo` de `web/src/modulos/catalogo/Catalogo.tsx` y usalo dentro del `Provider` del almacén existente:
@@ -113,7 +136,7 @@ En la página principal, elegí una cooperativa por nombre. El selector consulta
 
 El catálogo solicita la página 1 a `/api/productos` con el ID seleccionado. La respuesta contiene `{ productos }` y cada producto tiene `id`, `nombre`, `precio` como cadena decimal y `stock` como entero no negativo o `null`. Un `0` se muestra como **Sin stock** y `null` como **Stock no informado**. En una base que ya tiene las tablas del catálogo, aplicá `002_stock_productos.sql` para incorporar este campo.
 
-Consultá la [documentación del catálogo](docs/catalogo.md) para ver el flujo de Redux y las pruebas, el [OpenAPI](docs/openapi.yaml) para el contrato público de productos y la [guía de diseño](docs/diseno-feria-andina.md) para reutilizar los estilos. El [contrato de pedidos](docs/api-pedidos.md) describe un módulo pendiente de implementación.
+Consultá la [documentación del catálogo](docs/catalogo.md) para ver el flujo de Redux y las pruebas, y la [guía de diseño](docs/diseno-feria-andina.md) para reutilizar los estilos. [OpenAPI](docs/openapi.yaml) documenta el inicio de sesión, las consultas de catálogo y los contratos pendientes del MVP. El [contrato de pedidos](docs/api-pedidos.md) describe un módulo pendiente de implementación.
 
 ## Estructura
 
@@ -146,6 +169,14 @@ npm.cmd test --workspace web
 - `npm.cmd run typecheck`, `npm.cmd run lint` y `npm.cmd run format:check` se pueden ejecutar por separado.
 - `npm.cmd run build` genera `api/dist/` y `web/dist/`.
 - `npm.cmd run format` aplica el formato del proyecto.
+
+Para ejecutar la integración de RF1, configurá `FERIA_RF1_TEST_DATABASE_URL` en la terminal con la conexión a una base PostgreSQL dedicada, llamada `feria_pruebas` o con el prefijo `feria_pruebas_`. La cuenta debe poder crear esquemas. La prueba aplica las migraciones en un esquema único y lo elimina al terminar.
+
+```powershell
+node --test api/src/modulos/autenticacion/rutas.integracion.test.ts
+```
+
+Sin esa variable, la suite habitual omite la integración y ejecuta las pruebas de RF1 con dobles de PostgreSQL.
 
 El formato del proyecto usa finales de línea LF. Si Git entrega archivos con CRLF en Windows, `npm.cmd run format:check -- --end-of-line auto` permite distinguir esas diferencias de otros problemas de formato.
 

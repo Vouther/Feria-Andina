@@ -18,6 +18,8 @@ Implementación en el [PR #2 · Inicio de sesión y roles](https://github.com/Vo
 
 «Como cooperativa, quiero dar de alta, modificar y dar de baja productos con su stock, para mantener actualizado mi catálogo».
 
+Implementación en el [PR #3 · Gestión de productos y stock](https://github.com/Vouther/Feria-Andina/pull/3).
+
 ### Criterios de aceptación
 
 - Al dar de alta un producto con su stock, aparece en el catálogo de la cooperativa con la disponibilidad registrada.

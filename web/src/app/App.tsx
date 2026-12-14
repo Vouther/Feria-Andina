@@ -15,6 +15,9 @@ export function App() {
     estado: 'cargando',
   })
   const [cooperativaId, seleccionarCooperativa] = useState<string | null>(null)
+  const [cooperativaPropia, guardarCooperativaPropia] = useState<string | null>(
+    null,
+  )
   const [mostrarEstado, cambiarVisibilidadEstado] = useState(false)
 
   useEffect(() => {
@@ -151,10 +154,21 @@ export function App() {
             </div>
           </aside>
           <div className="col-12 col-lg-8 col-xl-9" id="productos">
-            {cooperativa && <Catalogo cooperativaId={Number(cooperativa.id)} />}
+            {cooperativa && (
+              <Catalogo
+                key={cooperativa.id}
+                cooperativaId={Number(cooperativa.id)}
+                puedeGestionar={cooperativa.id === cooperativaPropia}
+              />
+            )}
           </div>
         </div>
-        <InicioSesion />
+        <InicioSesion
+          alAutenticar={(id) => {
+            guardarCooperativaPropia(id)
+            if (id) seleccionarCooperativa(id)
+          }}
+        />
       </main>
 
       <footer className={estilos.pie}>

@@ -1,12 +1,8 @@
 import { Router } from 'express'
 import { baseDatos } from '../../infraestructura/base-datos.ts'
 
-interface ProductoListado {
-  id: string
-  nombre: string
-  precio: string
-  stock: number | null
-}
+import { rutasGestionProductos } from './gestion.ts'
+import type { ProductoListado } from './producto.ts'
 
 const productosPorPagina = 20
 
@@ -48,7 +44,7 @@ async function listarProductos(
   const { rows } = await baseDatos.query<ProductoListado>(
     `SELECT id::text AS id, nombre, precio_lista_actual::text AS precio, stock
      FROM productos
-     WHERE cooperativa_id = $1
+     WHERE cooperativa_id = $1 AND activo
      ORDER BY productos.id ASC
      LIMIT $2 OFFSET $3`,
     [cooperativaId, productosPorPagina, desplazamiento],
@@ -82,3 +78,5 @@ rutasProductos.get('/productos', async (solicitud, respuesta) => {
       .json({ error: 'No se pudieron consultar los productos' })
   }
 })
+
+rutasProductos.use('/productos', rutasGestionProductos)

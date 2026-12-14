@@ -1,20 +1,34 @@
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { useAppDispatch, useAppSelector } from '../../app/hooks'
 import { cargarProductos } from './catalogoSlice'
+import { GestionProductos } from './GestionProductos'
 import { TarjetaProducto } from './TarjetaProducto'
 import estilos from './Catalogo.module.css'
 
-export function Catalogo({ cooperativaId }: { cooperativaId: number }) {
+export function Catalogo({
+  cooperativaId,
+  puedeGestionar = false,
+}: {
+  cooperativaId: number
+  puedeGestionar?: boolean
+}) {
   const dispatch = useAppDispatch()
   const catalogo = useAppSelector((estado) => estado.catalogo)
+  const [navegacion, navegar] = useState({ cooperativaId, pagina: 1 })
+  const [revision, revisar] = useState(0)
+  const pagina =
+    navegacion.cooperativaId === cooperativaId ? navegacion.pagina : 1
 
   useEffect(() => {
-    const solicitud = dispatch(cargarProductos(cooperativaId))
+    const solicitud = dispatch(cargarProductos({ cooperativaId, pagina }))
     return () => solicitud.abort()
-  }, [cooperativaId, dispatch])
+  }, [cooperativaId, dispatch, pagina, revision])
 
   const estado =
-    catalogo.cooperativaId === cooperativaId ? catalogo.estado : 'inicial'
+    catalogo.cooperativaId === cooperativaId && catalogo.pagina === pagina
+      ? catalogo.estado
+      : 'inicial'
+  const productos = estado === 'listo' ? catalogo.productos : []
 
   return (
     <section aria-labelledby="titulo-productos">
@@ -30,6 +44,12 @@ export function Catalogo({ cooperativaId }: { cooperativaId: number }) {
           </p>
         )}
       </div>
+      {puedeGestionar && (
+        <GestionProductos
+          productos={productos}
+          alGuardar={() => revisar((actual) => actual + 1)}
+        />
+      )}
       {(estado === 'inicial' || estado === 'cargando') && (
         <p className="fa-superficie p-3" role="status">
           Cargando productos…
@@ -54,6 +74,30 @@ export function Catalogo({ cooperativaId }: { cooperativaId: number }) {
             ))}
           </ul>
         ))}
+      {estado === 'listo' && (pagina > 1 || productos.length === 20) && (
+        <nav
+          aria-label="Páginas del catálogo"
+          className="d-flex align-items-center gap-2 mt-3"
+        >
+          <button
+            type="button"
+            className="btn btn-outline-secondary"
+            disabled={pagina === 1}
+            onClick={() => navegar({ cooperativaId, pagina: pagina - 1 })}
+          >
+            Anterior
+          </button>
+          <span>Página {pagina}</span>
+          <button
+            type="button"
+            className="btn btn-outline-secondary"
+            disabled={productos.length < 20}
+            onClick={() => navegar({ cooperativaId, pagina: pagina + 1 })}
+          >
+            Siguiente
+          </button>
+        </nav>
+      )}
     </section>
   )
 }

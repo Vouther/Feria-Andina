@@ -46,7 +46,7 @@ WHERE s.token_hash = $1
 
 ## RF2 · Catálogo y gestión de productos
 
-El catálogo de productos aplica el filtro de activos antes de paginar cuando se implemente el ABM. Las escrituras de RF2 usan la cooperativa autenticada. En la modificación, el campo `stock` omitido conserva su valor y un `null` explícito lo deja sin informar.
+El catálogo de productos aplica el filtro de activos antes de paginar. Las escrituras de RF2 usan la cooperativa autenticada. En la modificación, el campo `stock` omitido conserva su valor y un `null` explícito lo deja sin informar.
 
 ```sql
 SELECT id::text AS id, nombre, activa FROM cooperativas ORDER BY cooperativas.id;

@@ -137,9 +137,9 @@ paths:
       operationId: listarProductos
       summary: Listar productos de una cooperativa
       x-requerimiento: RF2
-      x-cambio-pendiente: Excluir los productos dados de baja antes de paginar cuando se implemente el ABM.
       description: >-
-        Devuelve hasta 20 productos, en orden ascendente por ID. Si el ID de
+        Devuelve hasta 20 productos activos, en orden ascendente por ID.
+        Los productos dados de baja se excluyen antes de paginar. Si el ID de
         cooperativa no existe o la página no tiene resultados, devuelve una
         colección vacía con HTTP 200. Cada parámetro se admite una sola vez.
       parameters:
@@ -209,7 +209,7 @@ paths:
       operationId: crearProducto
       summary: Dar de alta un producto
       x-requerimiento: RF2
-      x-estado-implementacion: pendiente
+      x-estado-implementacion: implementado
       security:
         - SesionCookie: []
       description: >-
@@ -253,7 +253,7 @@ paths:
       operationId: modificarProducto
       summary: Modificar un producto activo
       x-requerimiento: RF2
-      x-estado-implementacion: pendiente
+      x-estado-implementacion: implementado
       security:
         - SesionCookie: []
       description: >-
@@ -313,7 +313,7 @@ paths:
       operationId: darDeBajaProducto
       summary: Dar de baja un producto
       x-requerimiento: RF2
-      x-estado-implementacion: pendiente
+      x-estado-implementacion: implementado
       security:
         - SesionCookie: []
       description: >-

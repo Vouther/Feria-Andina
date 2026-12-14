@@ -24,7 +24,7 @@ test('lista los productos de la cooperativa para la página solicitada', async (
   const [sql, parametros] = consultar.mock.calls[0]?.arguments ?? []
   assert.match(
     String(sql),
-    /WHERE cooperativa_id = \$1\s+ORDER BY productos\.id ASC\s+LIMIT \$2 OFFSET \$3/,
+    /WHERE cooperativa_id = \$1 AND activo\s+ORDER BY productos\.id ASC\s+LIMIT \$2 OFFSET \$3/,
   )
   assert.deepEqual(parametros, [7, 20, 20n])
 })

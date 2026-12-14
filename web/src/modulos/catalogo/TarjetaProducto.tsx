@@ -19,7 +19,13 @@ const fotosDemostracion = new Map([
  * Muestra el precio y la disponibilidad de un producto.
  * @example <TarjetaProducto producto={{ id: '21', nombre: 'Quinoa', precio: '1250.50', stock: 8 }} />
  */
-export function TarjetaProducto({ producto }: { producto: Producto }) {
+export function TarjetaProducto({
+  producto,
+  alAgregar,
+}: {
+  producto: Producto
+  alAgregar?: (producto: Producto) => void
+}) {
   const foto = fotosDemostracion.get(producto.nombre)
   const disponibilidad =
     producto.stock === null
@@ -50,6 +56,17 @@ export function TarjetaProducto({ producto }: { producto: Producto }) {
         >
           {disponibilidad}
         </p>
+        {alAgregar && (
+          <button
+            type="button"
+            className="btn btn-fa rounded-pill"
+            aria-label={'Agregar ' + producto.nombre + ' al carrito'}
+            disabled={producto.stock === null || producto.stock === 0}
+            onClick={() => alAgregar(producto)}
+          >
+            Agregar al carrito
+          </button>
+        )}
       </div>
     </article>
   )

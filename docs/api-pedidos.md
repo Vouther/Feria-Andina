@@ -4,7 +4,7 @@ El carrito genera **un pedido por cooperativa**, asociado al usuario que realiza
 
 Pagos y envíos quedan fuera del MVP de pedidos descrito en este documento.
 
-Este diseño sigue el [brief de Feria Andina](brief-feria-andina.md). Cubre el armado y la confirmación del comprador (RF3), el avance del pedido por parte de la cooperativa (RF4) y los datos de entrega que necesita el panel de ventas (RF5). La confirmación de RF3 y los contratos de RF4 y RF5 están en [OpenAPI](openapi.yaml) y siguen pendientes de implementación.
+Este diseño sigue el [brief de Feria Andina](brief-feria-andina.md). El armado, la consulta y la confirmación del comprador (RF3) están implementados. El avance del pedido por parte de la cooperativa (RF4) y el panel de ventas (RF5) siguen como contratos pendientes en [OpenAPI](openapi.yaml).
 
 ## Modelo de datos
 
@@ -73,7 +73,7 @@ La consulta, la confirmación y el avance del estado usan el mismo formato de ID
 
 Un reintento de confirmación devuelve `200` y el estado vigente si el pedido ya está `confirmado`, `preparado` o `entregado`, sin volver a descontar inventario. Esto también aplica a solicitudes concurrentes. La exposición HTTP del rechazo previo sigue pendiente. El `PATCH` de RF4 admite los destinos operativos que documenta OpenAPI.
 
-Al crear los pedidos, la API valida que cada producto exista, pertenezca a la cooperativa indicada y tenga stock informado. Calcula los precios y descuentos con sus propios datos. Los elementos de `pedidos` tienen la misma forma que la respuesta de consulta. Cada elemento de `fallidos` contiene `cooperativaId`, `codigoHttp` y `error`.
+Al crear los pedidos, la API valida que cada producto exista, pertenezca a la cooperativa indicada y tenga stock informado. Usa el precio del catálogo y guarda un descuento de `0` mientras el catálogo no configure descuentos. Las cooperativas y los productos se identifican con cadenas decimales positivas de PostgreSQL `bigint`, igual que el pedido. Los elementos de `pedidos` tienen la misma forma que la respuesta de consulta. Cada elemento de `fallidos` contiene `cooperativaId`, `codigoHttp` y `error`.
 
 Una vez procesados los grupos, `POST` devuelve `201` si se creó por lo menos un pedido y `404` si ninguno se creó. El HTTP de la respuesta describe el resultado del carrito. El `codigoHttp` incluido en `fallidos` indica el motivo de cada grupo.
 
@@ -89,12 +89,12 @@ Body de `POST /api/pedidos`.
 {
   "cooperativas": [
     {
-      "cooperativaId": "coop-1",
-      "productos": [{ "productoId": "prod-1", "cantidad": 3 }]
+      "cooperativaId": "7",
+      "productos": [{ "productoId": "21", "cantidad": 3 }]
     },
     {
-      "cooperativaId": "coop-2",
-      "productos": [{ "productoId": "prod-2", "cantidad": 1 }]
+      "cooperativaId": "8",
+      "productos": [{ "productoId": "22", "cantidad": 1 }]
     }
   ]
 }
@@ -107,26 +107,26 @@ Respuesta `201` con un pedido creado y un grupo que falló.
   "pedidos": [
     {
       "id": "42",
-      "usuarioId": "usr-1",
-      "cooperativaId": "coop-1",
+      "usuarioId": "41",
+      "cooperativaId": "7",
       "creadoEn": "2026-12-04T19:30:00Z",
       "estado": "pendiente_confirmacion",
       "moneda": "ARS",
-      "total": "15.02",
+      "total": "30.03",
       "lineas": [
         {
-          "productoId": "prod-1",
+          "productoId": "21",
           "cantidad": 3,
           "precioListaUnitario": "10.01",
-          "descuentoAplicado": "0.5",
-          "precioUnitarioFinal": "5.005"
+          "descuentoAplicado": "0",
+          "precioUnitarioFinal": "10.01"
         }
       ]
     }
   ],
   "fallidos": [
     {
-      "cooperativaId": "coop-2",
+      "cooperativaId": "8",
       "codigoHttp": 422,
       "error": "El producto no pertenece a la cooperativa"
     }
@@ -141,12 +141,12 @@ Respuesta `404` si ninguno de los grupos generó un pedido.
   "error": "No se pudo crear ningún pedido",
   "fallidos": [
     {
-      "cooperativaId": "coop-1",
+      "cooperativaId": "7",
       "codigoHttp": 404,
       "error": "El producto no existe. Revisá los ítems del pedido."
     },
     {
-      "cooperativaId": "coop-2",
+      "cooperativaId": "8",
       "codigoHttp": 422,
       "error": "El producto no tiene stock informado. Revisá los ítems del pedido."
     }
@@ -161,19 +161,19 @@ Respuesta `200` de `GET /api/pedidos/42`.
 ```json
 {
   "id": "42",
-  "usuarioId": "usr-1",
-  "cooperativaId": "coop-1",
+  "usuarioId": "41",
+  "cooperativaId": "7",
   "creadoEn": "2026-12-04T19:30:00Z",
   "estado": "pendiente_confirmacion",
   "moneda": "ARS",
-  "total": "15.02",
+  "total": "30.03",
   "lineas": [
     {
-      "productoId": "prod-1",
+      "productoId": "21",
       "cantidad": 3,
       "precioListaUnitario": "10.01",
-      "descuentoAplicado": "0.5",
-      "precioUnitarioFinal": "5.005"
+      "descuentoAplicado": "0",
+      "precioUnitarioFinal": "10.01"
     }
   ]
 }
@@ -269,23 +269,23 @@ El diseño sigue el patrón de `GET /api/salud`. `api/src/app.ts` monta el route
 
 Los errores de pedidos usan la propiedad `error`, siguiendo el formato del 404 general definido en `api/src/app.ts`.
 
-| Aplica a                     | HTTP  | Cuándo                                                                                                                                   | Cuerpo JSON                                                                                                                                                         |
-| ---------------------------- | ----- | ---------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Todos                        | `401` | Falta una credencial válida.                                                                                                             | `{"error":"Autenticación requerida"}`                                                                                                                               |
-| `POST`                       | `400` | El JSON es inválido o no tiene la estructura requerida.                                                                                  | `{"error":"Solicitud inválida"}`                                                                                                                                    |
-| `POST`                       | `422` | La solicitud repite una cooperativa. Se rechaza antes de crear pedidos.                                                                  | `{"error":"Cooperativa repetida en la solicitud"}`                                                                                                                  |
-| `POST`                       | `404` | Se procesaron los grupos y ninguno generó un pedido.                                                                                     | `{"error":"No se pudo crear ningún pedido","fallidos":[{"cooperativaId":"coop-1","codigoHttp":404,"error":"El producto no existe. Revisá los ítems del pedido."}]}` |
-| Consulta y avance del pedido | `400` | El identificador no cumple el formato aceptado.                                                                                          | `{"error":"Identificador de pedido inválido"}`                                                                                                                      |
-| Consulta y avance del pedido | `404` | El pedido no existe o queda fuera del alcance de consulta del usuario.                                                                   | `{"error":"Pedido no encontrado"}`                                                                                                                                  |
-| `PATCH`                      | `400` | El JSON es inválido, falta `estado` o su valor no es una cadena.                                                                         | `{"error":"Solicitud inválida"}`                                                                                                                                    |
-| `PATCH`                      | `403` | El usuario puede consultar el pedido, pero carece de permiso para cambiar su estado.                                                     | `{"error":"No tenés permiso para cambiar el estado del pedido"}`                                                                                                    |
-| `PATCH`                      | `422` | El estado solicitado no es un destino admitido por el avance operativo.                                                                  | `{"error":"Estado inválido"}`                                                                                                                                       |
-| `PATCH`                      | `409` | La transición desde el estado actual está prohibida.                                                                                     | `{"error":"Transición de estado no permitida"}`                                                                                                                     |
-| Confirmación de RF3          | `409` | El stock de algún producto es insuficiente al confirmar.                                                                                 | `{"error":"Stock insuficiente"}`                                                                                                                                    |
-| Confirmación de RF3          | `409` | Algún producto tiene stock sin informar al confirmar.                                                                                    | `{"error":"Stock no informado"}`                                                                                                                                    |
-| `GET /api/ventas`            | `400` | Falta un mes, el formato es inválido o `desde` es posterior a `hasta`.                                                                   | `{"error":"Período inválido"}`                                                                                                                                      |
-| `GET /api/ventas`            | `403` | El usuario carece de permiso para consultar las ventas.                                                                                  | `{"error":"No tenés permiso para consultar las ventas"}`                                                                                                            |
-| Todos                        | `503` | Una falla temporal impide resolver la operación. En `POST`, aplica cuando no se puede obtener el resultado del procesamiento por grupos. | `{"error":"Servicio no disponible"}`                                                                                                                                |
+| Aplica a                     | HTTP  | Cuándo                                                                                                                                   | Cuerpo JSON                                                                                                                                                    |
+| ---------------------------- | ----- | ---------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Todos                        | `401` | Falta una credencial válida.                                                                                                             | `{"error":"Autenticación requerida"}`                                                                                                                          |
+| `POST`                       | `400` | El JSON es inválido o no tiene la estructura requerida.                                                                                  | `{"error":"Solicitud inválida"}`                                                                                                                               |
+| `POST`                       | `422` | La solicitud repite una cooperativa. Se rechaza antes de crear pedidos.                                                                  | `{"error":"Cooperativa repetida en la solicitud"}`                                                                                                             |
+| `POST`                       | `404` | Se procesaron los grupos y ninguno generó un pedido.                                                                                     | `{"error":"No se pudo crear ningún pedido","fallidos":[{"cooperativaId":"7","codigoHttp":404,"error":"El producto no existe. Revisá los ítems del pedido."}]}` |
+| Consulta y avance del pedido | `400` | El identificador no cumple el formato aceptado.                                                                                          | `{"error":"Identificador de pedido inválido"}`                                                                                                                 |
+| Consulta y avance del pedido | `404` | El pedido no existe o queda fuera del alcance de consulta del usuario.                                                                   | `{"error":"Pedido no encontrado"}`                                                                                                                             |
+| `PATCH`                      | `400` | El JSON es inválido, falta `estado` o su valor no es una cadena.                                                                         | `{"error":"Solicitud inválida"}`                                                                                                                               |
+| `PATCH`                      | `403` | El usuario puede consultar el pedido, pero carece de permiso para cambiar su estado.                                                     | `{"error":"No tenés permiso para cambiar el estado del pedido"}`                                                                                               |
+| `PATCH`                      | `422` | El estado solicitado no es un destino admitido por el avance operativo.                                                                  | `{"error":"Estado inválido"}`                                                                                                                                  |
+| `PATCH`                      | `409` | La transición desde el estado actual está prohibida.                                                                                     | `{"error":"Transición de estado no permitida"}`                                                                                                                |
+| Confirmación de RF3          | `409` | El stock de algún producto es insuficiente al confirmar.                                                                                 | `{"error":"Stock insuficiente"}`                                                                                                                               |
+| Confirmación de RF3          | `409` | Algún producto tiene stock sin informar al confirmar.                                                                                    | `{"error":"Stock no informado"}`                                                                                                                               |
+| `GET /api/ventas`            | `400` | Falta un mes, el formato es inválido o `desde` es posterior a `hasta`.                                                                   | `{"error":"Período inválido"}`                                                                                                                                 |
+| `GET /api/ventas`            | `403` | El usuario carece de permiso para consultar las ventas.                                                                                  | `{"error":"No tenés permiso para consultar las ventas"}`                                                                                                       |
+| Todos                        | `503` | Una falla temporal impide resolver la operación. En `POST`, aplica cuando no se puede obtener el resultado del procesamiento por grupos. | `{"error":"Servicio no disponible"}`                                                                                                                           |
 
 La confirmación también usa `400` con `{"error":"Identificador de pedido inválido"}` y `404` con `{"error":"Pedido no encontrado"}` si el pedido está fuera del alcance o no existe. Si el usuario puede consultar el pedido pero no confirmarlo, devuelve `403` con `{"error":"No tenés permiso para confirmar el pedido"}`. Un pedido rechazado devuelve `409` con `{"error":"Transición de estado no permitida"}`.
 
@@ -304,7 +304,6 @@ Las operaciones de escritura devuelven `403` con `{"error":"Origen no permitido"
 
 ### Pendientes de revisión
 
-- Falta precisar qué formatos de identificadores de productos y cooperativas acepta el cuerpo de creación de pedidos.
 - Falta conectar las operaciones de pedidos y ventas al servicio de sesiones de RF1 para resolver el rol y la cooperativa en el servidor.
 - Falta definir cómo exponer el rechazo previo a la confirmación. El `PATCH` operativo de RF4 cubre preparación y entrega.
 - El modelo conserva el descuento aplicado, pero aún falta definir de qué dato o regla del catálogo obtiene la API el descuento vigente en el momento de la compra.

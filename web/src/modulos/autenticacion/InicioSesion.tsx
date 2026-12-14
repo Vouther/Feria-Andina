@@ -8,7 +8,12 @@ type EstadoInicio =
 
 export function InicioSesion({
   alAutenticar,
-}: { alAutenticar?: (cooperativaId: string | null) => void } = {}) {
+}: {
+  alAutenticar?: (
+    cooperativaId: string | null,
+    rol: 'comprador' | 'cooperativa',
+  ) => void
+} = {}) {
   const [inicio, actualizarInicio] = useState<EstadoInicio>({
     estado: 'inicial',
   })
@@ -56,7 +61,7 @@ export function InicioSesion({
         typeof datos.cooperativaId === 'string'
           ? datos.cooperativaId
           : null
-      alAutenticar?.(cooperativaId)
+      alAutenticar?.(cooperativaId, datos.rol)
     } catch {
       actualizarInicio({
         estado: 'error',

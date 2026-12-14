@@ -199,6 +199,6 @@ ORDER BY mes, unidades_vendidas DESC, d.producto_id;
 ## Índices y decisiones pendientes
 
 - Reutilizar el índice `productos (cooperativa_id, id)` para la paginación. Las claves primarias y únicas cubren el correo, el token y las líneas por pedido. Para ventas se propone un índice parcial en `pedidos (cooperativa_id, entregado_en)` con `WHERE estado = 'entregado'`.
-- Definir el origen del descuento aplicado y los formatos de IDs de producto y cooperativa que acepta el carrito.
+- Definir el origen de los descuentos configurables. Los pedidos actuales registran descuento cero.
 - Acordar cómo responder si un producto fue dado de baja mientras está en un carrito o en un pedido pendiente de confirmación.
 - Definir cómo se expone el rechazo previo.

@@ -2,15 +2,20 @@ import { useEffect, useState } from 'react'
 import { useAppDispatch, useAppSelector } from '../../app/hooks'
 import { cargarProductos } from './catalogoSlice'
 import { GestionProductos } from './GestionProductos'
+import type { Producto } from './producto'
 import { TarjetaProducto } from './TarjetaProducto'
 import estilos from './Catalogo.module.css'
 
 export function Catalogo({
   cooperativaId,
   puedeGestionar = false,
+  alAgregarProducto,
+  revisionExterna = 0,
 }: {
   cooperativaId: number
   puedeGestionar?: boolean
+  alAgregarProducto?: (producto: Producto) => void
+  revisionExterna?: number
 }) {
   const dispatch = useAppDispatch()
   const catalogo = useAppSelector((estado) => estado.catalogo)
@@ -22,7 +27,7 @@ export function Catalogo({
   useEffect(() => {
     const solicitud = dispatch(cargarProductos({ cooperativaId, pagina }))
     return () => solicitud.abort()
-  }, [cooperativaId, dispatch, pagina, revision])
+  }, [cooperativaId, dispatch, pagina, revision, revisionExterna])
 
   const estado =
     catalogo.cooperativaId === cooperativaId && catalogo.pagina === pagina
@@ -69,7 +74,10 @@ export function Catalogo({
           <ul className="row row-cols-1 row-cols-sm-2 row-cols-xl-3 g-3 g-xl-4 list-unstyled mb-0">
             {catalogo.productos.map((producto) => (
               <li key={producto.id}>
-                <TarjetaProducto producto={producto} />
+                <TarjetaProducto
+                  producto={producto}
+                  alAgregar={alAgregarProducto}
+                />
               </li>
             ))}
           </ul>

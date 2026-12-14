@@ -6,6 +6,8 @@ Historias derivadas de los requerimientos RF1 a RF5 del [brief de Feria Andina](
 
 «Como persona usuaria de Feria Andina, quiero iniciar sesión con mi cuenta de cooperativa o de comprador, para acceder a las funciones que me corresponden».
 
+Implementación en el [PR #2 · Inicio de sesión y roles](https://github.com/Vouther/Feria-Andina/pull/2).
+
 ### Criterios de aceptación
 
 - Con credenciales válidas de cooperativa, se inicia sesión con el rol de cooperativa.

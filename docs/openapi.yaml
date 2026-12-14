@@ -1,18 +1,141 @@
 openapi: 3.1.0
 info:
-  title: Feria Andina · API de productos
+  title: Feria Andina · API del MVP
   version: 0.1.0
   description: >-
-    Operaciones de catálogo incluidas en este contrato. El módulo de pedidos
-    sigue pendiente de implementación. Su diseño está en api-pedidos.md.
+    Incluye las consultas de cooperativas y productos implementadas y los contratos de autenticación
+    (RF1), gestión de productos (RF2), pedidos (RF3), estados de
+    pedidos (RF4) y ventas (RF5). Las operaciones
+    con x-estado-implementacion: pendiente todavía no están disponibles en la API.
 servers:
   - url: http://127.0.0.1:3000
     description: API local
 paths:
+  /api/auth/login:
+    post:
+      operationId: iniciarSesion
+      summary: Iniciar sesión con correo y contraseña
+      x-requerimiento: RF1
+      x-estado-implementacion: pendiente
+      description: >-
+        Recibe solicitudes JSON desde el mismo origen que la web. Busca la cuenta
+        por correo y verifica la contraseña contra su hash. Si las credenciales
+        son válidas, crea una nueva sesión en el servidor y revoca la sesión
+        anterior presentada en la solicitud, si existe. Cada cuenta tiene un rol.
+        En el MVP, una cuenta con rol cooperativa administra una sola cooperativa.
+        El rol y la cooperativa se obtienen del usuario registrado en el servidor.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CredencialesLogin'
+            example:
+              correo: comprador@example.com
+              contrasena: contrasena-de-ejemplo
+      responses:
+        '200':
+          description: Sesión creada. El identificador de sesión se entrega en la cookie.
+          headers:
+            Set-Cookie:
+              description: Cookie de sesión opaca. Secure es obligatorio bajo HTTPS. HTTP se admite solo para desarrollo local.
+              schema:
+                type: string
+              example: feria_sesion=identificador-opaco; Path=/api; HttpOnly; SameSite=Lax; Secure; Max-Age=28800
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UsuarioAutenticado'
+              examples:
+                comprador:
+                  value:
+                    usuarioId: '41'
+                    rol: comprador
+                    cooperativaId: null
+                cooperativa:
+                  value:
+                    usuarioId: '42'
+                    rol: cooperativa
+                    cooperativaId: '7'
+        '400':
+          description: El JSON es inválido, faltan campos o las credenciales tienen un formato inválido.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorApi'
+              example:
+                error: Solicitud inválida
+        '401':
+          description: Credenciales inválidas. Usa el mismo mensaje para una cuenta inexistente o una contraseña incorrecta.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorApi'
+              example:
+                error: Credenciales inválidas
+        '403':
+          $ref: '#/components/responses/OrigenNoPermitido'
+        '429':
+          description: Se alcanzó el límite temporal de intentos de inicio de sesión.
+          headers:
+            Retry-After:
+              description: Segundos que debe esperar el cliente antes de reintentar.
+              schema:
+                type: integer
+                minimum: 1
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorApi'
+              example:
+                error: Demasiados intentos. Volvé a intentar más tarde.
+        '503':
+          $ref: '#/components/responses/ServicioNoDisponible'
+  /api/cooperativas:
+    get:
+      operationId: listarCooperativas
+      summary: Listar cooperativas para el selector del catálogo
+      description: >-
+        Devuelve las cooperativas activas e inactivas en orden ascendente por ID.
+        La consulta es pública y se realiza sin parámetros, paginación ni cuerpo.
+      responses:
+        '200':
+          description: Lista de cooperativas. Si no hay registros, la lista está vacía.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ListaCooperativas'
+              examples:
+                conCooperativas:
+                  value:
+                    cooperativas:
+                      - id: '1'
+                        nombre: Quebrada del Sol
+                        activa: true
+                      - id: '2'
+                        nombre: Valle Alto
+                        activa: false
+                vacia:
+                  value:
+                    cooperativas: []
+        '503':
+          description: No se pudo consultar PostgreSQL.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorApi'
+              example:
+                error: No se pudieron consultar las cooperativas
   /api/productos:
     get:
       operationId: listarProductos
       summary: Listar productos de una cooperativa
+      x-requerimiento: RF2
+      x-cambio-pendiente: Excluir los productos dados de baja antes de paginar cuando se implemente el ABM.
       description: >-
         Devuelve hasta 20 productos, en orden ascendente por ID. Si el ID de
         cooperativa no existe o la página no tiene resultados, devuelve una
@@ -80,12 +203,709 @@ paths:
                 $ref: '#/components/schemas/ErrorApi'
               example:
                 error: No se pudieron consultar los productos
+    post:
+      operationId: crearProducto
+      summary: Dar de alta un producto
+      x-requerimiento: RF2
+      x-estado-implementacion: pendiente
+      security:
+        - SesionCookie: []
+      description: >-
+        Requiere el rol cooperativa y una solicitud del mismo origen que la web.
+        Crea un producto activo en la cooperativa de la sesión. La propiedad
+        cooperativaId se resuelve en el servidor y queda fuera del cuerpo.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AltaProducto'
+            example:
+              nombre: Quinoa
+              precio: '1250.50'
+              stock: 8
+      responses:
+        '201':
+          description: Producto creado.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Producto'
+              example:
+                id: '21'
+                nombre: Quinoa
+                precio: '1250.50'
+                stock: 8
+        '400':
+          $ref: '#/components/responses/SolicitudProductoInvalida'
+        '401':
+          $ref: '#/components/responses/AutenticacionRequerida'
+        '403':
+          $ref: '#/components/responses/GestionProductoProhibida'
+        '503':
+          $ref: '#/components/responses/ServicioNoDisponible'
+  /api/productos/{id}:
+    parameters:
+      - $ref: '#/components/parameters/IdProducto'
+    patch:
+      operationId: modificarProducto
+      summary: Modificar un producto activo
+      x-requerimiento: RF2
+      x-estado-implementacion: pendiente
+      security:
+        - SesionCookie: []
+      description: >-
+        Requiere el rol cooperativa y una solicitud del mismo origen que la web.
+        Solo modifica productos activos de la cooperativa autenticada.
+        Los campos omitidos conservan su valor. El stock enviado reemplaza
+        la cantidad disponible y puede ser null si queda sin informar.
+        Los precios históricos de los pedidos se conservan.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ModificacionProducto'
+            example:
+              stock: 12
+      responses:
+        '200':
+          description: Producto actualizado.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Producto'
+              example:
+                id: '21'
+                nombre: Quinoa
+                precio: '1250.50'
+                stock: 12
+        '400':
+          description: El identificador o el cuerpo de la solicitud es inválido.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorApi'
+              examples:
+                cuerpo:
+                  value:
+                    error: Datos de producto inválidos
+                identificador:
+                  value:
+                    error: Identificador de producto inválido
+        '401':
+          $ref: '#/components/responses/AutenticacionRequerida'
+        '403':
+          $ref: '#/components/responses/GestionProductoProhibida'
+        '404':
+          description: El producto no existe, está dado de baja o pertenece a otra cooperativa.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorApi'
+              example:
+                error: Producto no encontrado
+        '503':
+          $ref: '#/components/responses/ServicioNoDisponible'
+    delete:
+      operationId: darDeBajaProducto
+      summary: Dar de baja un producto
+      x-requerimiento: RF2
+      x-estado-implementacion: pendiente
+      security:
+        - SesionCookie: []
+      description: >-
+        Requiere el rol cooperativa y una solicitud del mismo origen que la web.
+        Marca el producto propio como inactivo para retirarlo del catálogo.
+        Conserva el registro del producto y sus referencias en pedidos.
+        Repetir la baja de un producto propio ya inactivo devuelve 204.
+      responses:
+        '204':
+          description: Producto dado de baja. La respuesta no tiene cuerpo.
+        '400':
+          description: El identificador no cumple el formato aceptado.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorApi'
+              example:
+                error: Identificador de producto inválido
+        '401':
+          $ref: '#/components/responses/AutenticacionRequerida'
+        '403':
+          $ref: '#/components/responses/GestionProductoProhibida'
+        '404':
+          description: El producto no existe o pertenece a otra cooperativa.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorApi'
+              example:
+                error: Producto no encontrado
+        '503':
+          $ref: '#/components/responses/ServicioNoDisponible'
+  /api/pedidos:
+    post:
+      operationId: crearPedidos
+      summary: Crear pedidos desde el carrito
+      x-requerimiento: RF3
+      x-estado-implementacion: pendiente
+      security:
+        - SesionCookie: []
+      description: >-
+        Requiere el rol comprador y el mismo origen que la web. La API obtiene
+        el comprador de la sesión y crea un pedido pendiente de confirmación
+        por cooperativa. Cada grupo se procesa en su propia transacción.
+        La API valida que cada producto exista, pertenezca a la cooperativa y
+        tenga stock informado, y obtiene precios y descuentos del servidor.
+        La creación deja intacto el inventario. El stock suficiente se verifica
+        al confirmar cada pedido.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CarritoParaPedidos'
+            example:
+              cooperativas:
+                - cooperativaId: '7'
+                  productos:
+                    - productoId: '21'
+                      cantidad: 3
+                - cooperativaId: '8'
+                  productos:
+                    - productoId: '22'
+                      cantidad: 1
+      responses:
+        '201':
+          description: Se creó al menos un pedido. Los fallos de los otros grupos se devuelven en fallidos.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PedidosCreados'
+              example:
+                pedidos:
+                  - id: '42'
+                    usuarioId: '41'
+                    cooperativaId: '7'
+                    creadoEn: '2026-12-04T19:30:00Z'
+                    estado: pendiente_confirmacion
+                    moneda: ARS
+                    total: '15.02'
+                    lineas:
+                      - productoId: '21'
+                        cantidad: 3
+                        precioListaUnitario: '10.01'
+                        descuentoAplicado: '0.5'
+                        precioUnitarioFinal: '5.005'
+                fallidos:
+                  - cooperativaId: '8'
+                    codigoHttp: 422
+                    error: El producto no pertenece a la cooperativa
+        '400':
+          description: El JSON o la estructura general del carrito es inválida.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorApi'
+              example:
+                error: Solicitud inválida
+        '401':
+          $ref: '#/components/responses/AutenticacionRequerida'
+        '403':
+          description: El usuario carece del rol comprador o el origen está ausente o no permitido.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorApi'
+              examples:
+                permiso:
+                  value:
+                    error: No tenés permiso para crear pedidos
+                origen:
+                  value:
+                    error: Origen no permitido
+        '404':
+          description: Se procesaron los grupos y ninguno generó un pedido.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NingunPedidoCreado'
+              example:
+                error: No se pudo crear ningún pedido
+                fallidos:
+                  - cooperativaId: '7'
+                    codigoHttp: 404
+                    error: El producto no existe. Revisá los ítems del pedido.
+        '422':
+          description: La solicitud repite una cooperativa. Se rechaza antes de crear pedidos.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorApi'
+              example:
+                error: Cooperativa repetida en la solicitud
+        '503':
+          description: Una falla temporal impidió obtener el resultado del procesamiento de los grupos.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorApi'
+              example:
+                error: Servicio no disponible
+  /api/pedidos/{id}:
+    get:
+      operationId: consultarPedido
+      summary: Consultar un pedido por ID
+      x-requerimiento: RF3
+      x-estado-implementacion: pendiente
+      security:
+        - SesionCookie: []
+      description: >-
+        El comprador puede consultar sus propios pedidos y el administrador de
+        una cooperativa puede consultar los pedidos de esa cooperativa. La API
+        obtiene el alcance de la sesión. No requiere cuerpo ni parámetros de consulta.
+      parameters:
+        - $ref: '#/components/parameters/IdPedido'
+      responses:
+        '200':
+          description: Pedido completo con sus líneas, precios históricos y total.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Pedido'
+              example:
+                id: '42'
+                usuarioId: '41'
+                cooperativaId: '7'
+                creadoEn: '2026-12-04T19:30:00Z'
+                estado: confirmado
+                moneda: ARS
+                total: '15.02'
+                lineas:
+                  - productoId: '21'
+                    cantidad: 3
+                    precioListaUnitario: '10.01'
+                    descuentoAplicado: '0.5'
+                    precioUnitarioFinal: '5.005'
+        '400':
+          description: El identificador no cumple el formato aceptado.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorApi'
+              example:
+                error: Identificador de pedido inválido
+        '401':
+          $ref: '#/components/responses/AutenticacionRequerida'
+        '404':
+          description: El pedido no existe o queda fuera del alcance de consulta del usuario.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorApi'
+              example:
+                error: Pedido no encontrado
+        '503':
+          $ref: '#/components/responses/ServicioNoDisponible'
+  /api/pedidos/{id}/confirmacion:
+    post:
+      operationId: confirmarPedido
+      summary: Confirmar un pedido propio
+      x-requerimiento: RF3
+      x-estado-implementacion: pendiente
+      security:
+        - SesionCookie: []
+      description: >-
+        Requiere el rol comprador, ser titular del pedido y enviar la solicitud
+        desde el mismo origen que la web. El comprador se identifica mediante
+        la sesión. Si el pedido está pendiente de confirmación, verifica el
+        stock informado y suficiente de todas las líneas, descuenta el inventario
+        y pasa a confirmado en una sola transacción. Una cantidad igual al stock
+        disponible es válida. Si alguna línea falla, conserva el estado pendiente
+        y todo el inventario. Si el pedido ya está confirmado, preparado o
+        entregado, devuelve su estado vigente sin volver a descontar stock,
+        incluso ante reintentos concurrentes.
+      parameters:
+        - $ref: '#/components/parameters/IdPedido'
+      responses:
+        '200':
+          description: El pedido quedó confirmado o ya había avanzado después de su confirmación.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConfirmacionPedido'
+              example:
+                id: '42'
+                estado: confirmado
+        '400':
+          description: El identificador no cumple el formato aceptado.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorApi'
+              example:
+                error: Identificador de pedido inválido
+        '401':
+          $ref: '#/components/responses/AutenticacionRequerida'
+        '403':
+          description: El usuario puede consultar el pedido pero no tiene permiso para confirmarlo, o el origen está ausente o no permitido.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorApi'
+              examples:
+                permiso:
+                  value:
+                    error: No tenés permiso para confirmar el pedido
+                origen:
+                  value:
+                    error: Origen no permitido
+        '404':
+          description: El pedido no existe o queda fuera del alcance de consulta del usuario.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorApi'
+              example:
+                error: Pedido no encontrado
+        '409':
+          description: El pedido fue rechazado o alguna línea tiene stock insuficiente o sin informar.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorApi'
+              examples:
+                estado:
+                  value:
+                    error: Transición de estado no permitida
+                stockInsuficiente:
+                  value:
+                    error: Stock insuficiente
+                stockNoInformado:
+                  value:
+                    error: Stock no informado
+        '503':
+          $ref: '#/components/responses/ServicioNoDisponible'
+  /api/pedidos/{id}/estado:
+    patch:
+      operationId: cambiarEstadoPedido
+      summary: Avanzar el estado de un pedido
+      x-requerimiento: RF4
+      x-estado-implementacion: pendiente
+      security:
+        - SesionCookie: []
+      description: >-
+        Requiere autenticación como administrador de la cooperativa del pedido.
+        La cooperativa se obtiene de la identidad autenticada. Las solicitudes
+        de escritura deben proceder del mismo origen que la web.
+        La interfaz muestra confirmado como Recibido. El pedido puede avanzar
+        de confirmado a preparado y de preparado a entregado. Repetir el estado
+        vigente de preparación o entrega devuelve 200 y conserva los datos.
+        Estas transiciones conservan las líneas, cantidades y precios y dejan
+        intacto el inventario. Al pasar por primera vez a entregado se registra
+        la fecha de entrega.
+      parameters:
+        - $ref: '#/components/parameters/IdPedido'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CambioEstadoPedido'
+            example:
+              estado: preparado
+      responses:
+        '200':
+          description: Estado vigente tras procesar la solicitud.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EstadoPedidoActualizado'
+              example:
+                id: '42'
+                estado: preparado
+        '400':
+          description: Identificador inválido, JSON mal formado, estado ausente o estado de un tipo distinto de cadena.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorApi'
+              examples:
+                identificador:
+                  value:
+                    error: Identificador de pedido inválido
+                cuerpo:
+                  value:
+                    error: Solicitud inválida
+        '401':
+          $ref: '#/components/responses/AutenticacionRequerida'
+        '403':
+          description: El usuario carece de permiso para cambiar el pedido o el origen de la solicitud está ausente o no permitido.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorApi'
+              examples:
+                permiso:
+                  value:
+                    error: No tenés permiso para cambiar el estado del pedido
+                origen:
+                  value:
+                    error: Origen no permitido
+        '404':
+          description: El pedido no existe o queda fuera del alcance de consulta del usuario.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorApi'
+              example:
+                error: Pedido no encontrado
+        '409':
+          description: El destino es válido, pero la transición desde el estado actual está prohibida.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorApi'
+              example:
+                error: Transición de estado no permitida
+        '422':
+          description: El estado enviado no es un destino admitido por esta operación de RF4.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorApi'
+              example:
+                error: Estado inválido
+        '503':
+          $ref: '#/components/responses/ServicioNoDisponible'
+  /api/ventas:
+    get:
+      operationId: listarVentasPorProductoYMes
+      summary: Consultar unidades vendidas por producto y mes
+      x-requerimiento: RF5
+      x-estado-implementacion: pendiente
+      security:
+        - SesionCookie: []
+      description: >-
+        Requiere autenticación como administrador de la cooperativa. La
+        cooperativa se obtiene de la identidad autenticada. Suma las unidades de los
+        pedidos entregados y agrupa por producto y por mes de entrega en
+        America/Argentina/Buenos_Aires. El período incluye ambos meses
+        indicados. Si el período no tiene ventas, devuelve una lista vacía.
+      parameters:
+        - name: desde
+          in: query
+          required: true
+          description: Primer mes incluido.
+          schema:
+            $ref: '#/components/schemas/Mes'
+          example: '2026-11'
+        - name: hasta
+          in: query
+          required: true
+          description: Último mes incluido. Debe ser igual o posterior a desde.
+          schema:
+            $ref: '#/components/schemas/Mes'
+          example: '2026-11'
+      responses:
+        '200':
+          description: Totales de unidades entregadas por producto y mes.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ListaVentas'
+              examples:
+                conVentas:
+                  value:
+                    ventas:
+                      - mes: '2026-11'
+                        productoId: '21'
+                        nombre: Quinoa
+                        unidadesVendidas: 8
+                vacia:
+                  value:
+                    ventas: []
+        '400':
+          description: Falta un mes, su formato es inválido o desde es posterior a hasta.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorApi'
+              example:
+                error: Período inválido
+        '401':
+          $ref: '#/components/responses/AutenticacionRequerida'
+        '403':
+          description: El usuario carece de permiso para consultar las ventas.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorApi'
+              example:
+                error: No tenés permiso para consultar las ventas
+        '503':
+          $ref: '#/components/responses/ServicioNoDisponible'
 components:
+  parameters:
+    IdPedido:
+      name: id
+      in: path
+      required: true
+      description: Identificador del pedido. La API valida su formato y su rango antes de consultar el pedido.
+      schema:
+        $ref: '#/components/schemas/IdentificadorPedido'
+      example: '42'
+    IdProducto:
+      name: id
+      in: path
+      required: true
+      description: Identificador positivo de PostgreSQL bigint, con máximo 9223372036854775807.
+      schema:
+        type: string
+        pattern: '^[1-9][0-9]{0,18}$'
+      example: '21'
+  securitySchemes:
+    SesionCookie:
+      type: apiKey
+      in: cookie
+      name: feria_sesion
+      description: >-
+        Identificador opaco y aleatorio emitido por el login. PostgreSQL conserva
+        la sesión revocable con vencimiento absoluto de ocho horas. En cada solicitud
+        protegida resuelve la cuenta y sus permisos vigentes en el servidor.
+        La cookie se limita al host y a Path=/api. Las solicitudes que cambian
+        datos, incluido el login, requieren un encabezado Origin que coincida
+        con el origen configurado de la web.
+  responses:
+    SolicitudProductoInvalida:
+      description: El cuerpo de la solicitud es inválido.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorApi'
+          example:
+            error: Datos de producto inválidos
+    GestionProductoProhibida:
+      description: El usuario carece de permiso para gestionar productos o el origen de la solicitud está ausente o no permitido.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorApi'
+          examples:
+            permiso:
+              value:
+                error: No tenés permiso para gestionar productos
+            origen:
+              value:
+                error: Origen no permitido
+    AutenticacionRequerida:
+      description: Falta la cookie de sesión o la sesión es inválida, venció o fue revocada.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorApi'
+          example:
+            error: Autenticación requerida
+    OrigenNoPermitido:
+      description: Falta el encabezado Origin o el origen no coincide con el configurado.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorApi'
+          example:
+            error: Origen no permitido
+    ServicioNoDisponible:
+      description: Una falla temporal impide completar la operación.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorApi'
+          example:
+            error: Servicio no disponible
   schemas:
+    DatosEditablesProducto:
+      type: object
+      additionalProperties: false
+      properties:
+        nombre:
+          type: string
+          pattern: '\S'
+          description: Nombre con al menos un carácter distinto de espacio en blanco.
+        precio:
+          type: string
+          pattern: '^[0-9]{1,10}\.[0-9]{2}$'
+          description: Precio de lista en ARS, no negativo y con dos decimales.
+        stock:
+          type: [integer, 'null']
+          minimum: 0
+          maximum: 2147483647
+          description: Unidades disponibles o null cuando el stock no está informado.
+    AltaProducto:
+      allOf:
+        - $ref: '#/components/schemas/DatosEditablesProducto'
+        - required: [nombre, precio, stock]
+    ModificacionProducto:
+      allOf:
+        - $ref: '#/components/schemas/DatosEditablesProducto'
+        - minProperties: 1
+    CredencialesLogin:
+      type: object
+      required: [correo, contrasena]
+      additionalProperties: false
+      properties:
+        correo:
+          type: string
+          format: email
+        contrasena:
+          type: string
+          minLength: 1
+          writeOnly: true
+    UsuarioAutenticado:
+      type: object
+      required: [usuarioId, rol, cooperativaId]
+      properties:
+        usuarioId:
+          type: string
+        rol:
+          type: string
+          enum: [comprador, cooperativa]
+        cooperativaId:
+          type: [string, 'null']
+      oneOf:
+        - properties:
+            rol:
+              const: comprador
+            cooperativaId:
+              type: 'null'
+        - properties:
+            rol:
+              const: cooperativa
+            cooperativaId:
+              type: string
     EnteroPositivoSeguro:
       type: integer
       minimum: 1
       maximum: 9007199254740991
+    ListaCooperativas:
+      type: object
+      required: [cooperativas]
+      properties:
+        cooperativas:
+          type: array
+          items:
+            $ref: '#/components/schemas/CooperativaListado'
+    CooperativaListado:
+      type: object
+      required: [id, nombre, activa]
+      properties:
+        id:
+          type: string
+          description: Identificador de PostgreSQL serializado como cadena.
+        nombre:
+          type: string
+        activa:
+          type: boolean
     ListaProductos:
       type: object
       required: [productos]
@@ -112,6 +932,199 @@ components:
           type: [integer, 'null']
           minimum: 0
           description: Unidades disponibles o null cuando el stock no está informado.
+    CarritoParaPedidos:
+      type: object
+      required: [cooperativas]
+      properties:
+        cooperativas:
+          type: array
+          minItems: 1
+          description: Cada cooperativa aparece una sola vez.
+          items:
+            type: object
+            required: [cooperativaId, productos]
+            properties:
+              cooperativaId:
+                type: string
+                minLength: 1
+                description: El formato definitivo del identificador en el carrito queda pendiente.
+              productos:
+                type: array
+                minItems: 1
+                description: Cada producto aparece una sola vez dentro del grupo.
+                items:
+                  type: object
+                  required: [productoId, cantidad]
+                  properties:
+                    productoId:
+                      type: string
+                      minLength: 1
+                      description: El formato definitivo del identificador en el carrito queda pendiente.
+                    cantidad:
+                      type: integer
+                      minimum: 1
+    PedidosCreados:
+      type: object
+      required: [pedidos, fallidos]
+      properties:
+        pedidos:
+          type: array
+          minItems: 1
+          description: Pedidos creados en estado pendiente_confirmacion.
+          items:
+            $ref: '#/components/schemas/Pedido'
+        fallidos:
+          type: array
+          description: Lista vacía si se crearon todos los pedidos.
+          items:
+            $ref: '#/components/schemas/GrupoPedidoFallido'
+    NingunPedidoCreado:
+      type: object
+      required: [error, fallidos]
+      properties:
+        error:
+          type: string
+          const: No se pudo crear ningún pedido
+        fallidos:
+          type: array
+          minItems: 1
+          items:
+            $ref: '#/components/schemas/GrupoPedidoFallido'
+    GrupoPedidoFallido:
+      type: object
+      required: [cooperativaId, codigoHttp, error]
+      properties:
+        cooperativaId:
+          type: string
+        codigoHttp:
+          type: integer
+          enum: [404, 422, 503]
+          description: >-
+            404 si el producto no existe. 422 si el producto no pertenece a la
+            cooperativa, la cantidad es inválida, el producto está repetido o
+            tiene stock sin informar. 503 si el grupo falló por una causa temporal.
+        error:
+          type: string
+    Pedido:
+      type: object
+      required:
+        [id, usuarioId, cooperativaId, creadoEn, estado, moneda, total, lineas]
+      properties:
+        id:
+          $ref: '#/components/schemas/IdentificadorPedido'
+        usuarioId:
+          type: string
+        cooperativaId:
+          type: string
+        creadoEn:
+          type: string
+          format: date-time
+        estado:
+          type: string
+          enum:
+            [
+              pendiente_confirmacion,
+              confirmado,
+              preparado,
+              entregado,
+              rechazado,
+            ]
+        moneda:
+          type: string
+          const: ARS
+        total:
+          type: string
+          pattern: '^[0-9]+\.[0-9]{2}$'
+          description: Suma de los subtotales redondeada a dos decimales al final del pedido.
+        lineas:
+          type: array
+          minItems: 1
+          items:
+            $ref: '#/components/schemas/LineaPedido'
+    LineaPedido:
+      type: object
+      required:
+        [
+          productoId,
+          cantidad,
+          precioListaUnitario,
+          descuentoAplicado,
+          precioUnitarioFinal,
+        ]
+      properties:
+        productoId:
+          type: string
+        cantidad:
+          type: integer
+          minimum: 1
+        precioListaUnitario:
+          type: string
+          pattern: '^[0-9]+\.[0-9]{2}$'
+        descuentoAplicado:
+          type: string
+          pattern: '^(0(\.[0-9]+)?|1(\.0+)?)$'
+        precioUnitarioFinal:
+          type: string
+          pattern: '^[0-9]+(\.[0-9]+)?$'
+          description: Precio histórico con descuento, con precisión previa al redondeo del total.
+    IdentificadorPedido:
+      type: string
+      pattern: '^[1-9][0-9]{0,18}$'
+      description: >-
+        Identificador bigint autogenerado, representado como cadena decimal
+        entre 1 y 9223372036854775807, inclusive. Sin ceros iniciales, signos
+        ni espacios. El servidor también valida el límite superior.
+      examples: ['1', '42', '9223372036854775807']
+    ConfirmacionPedido:
+      type: object
+      required: [id, estado]
+      properties:
+        id:
+          $ref: '#/components/schemas/IdentificadorPedido'
+        estado:
+          type: string
+          enum: [confirmado, preparado, entregado]
+    EstadoOperativoPedido:
+      type: string
+      enum: [preparado, entregado]
+    CambioEstadoPedido:
+      type: object
+      required: [estado]
+      properties:
+        estado:
+          $ref: '#/components/schemas/EstadoOperativoPedido'
+    EstadoPedidoActualizado:
+      type: object
+      required: [id, estado]
+      properties:
+        id:
+          $ref: '#/components/schemas/IdentificadorPedido'
+        estado:
+          $ref: '#/components/schemas/EstadoOperativoPedido'
+    Mes:
+      type: string
+      pattern: '^[0-9]{4}-(0[1-9]|1[0-2])$'
+    ListaVentas:
+      type: object
+      required: [ventas]
+      properties:
+        ventas:
+          type: array
+          items:
+            $ref: '#/components/schemas/VentaPorProductoYMes'
+    VentaPorProductoYMes:
+      type: object
+      required: [mes, productoId, nombre, unidadesVendidas]
+      properties:
+        mes:
+          $ref: '#/components/schemas/Mes'
+        productoId:
+          type: string
+        nombre:
+          type: string
+        unidadesVendidas:
+          type: integer
+          minimum: 1
     ErrorApi:
       type: object
       required: [error]

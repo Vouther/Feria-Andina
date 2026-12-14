@@ -13,12 +13,14 @@ Este archivo registra los cambios relevantes de Feria Andina. El formato sigue [
 - Especificación OpenAPI de `GET /api/productos` con parámetros, esquemas y ejemplos de respuesta.
 - Inicio de sesión con correo y contraseña para compradores y administradores de cooperativa, con formulario web, `POST /api/auth/login` y aprovisionamiento local de cuentas (RF1).
 - Pruebas de los límites de credenciales e intentos, del formulario y del inicio de sesión contra una base PostgreSQL de prueba.
+- Alta, edición y baja lógica de productos desde el catálogo de la cooperativa autenticada, con edición de stock y pruebas de integración (RF2).
 
 ### Changed
 
 - Guía de instalación, configuración, ejecución y pruebas de la API y la web, verificada desde una copia limpia.
 - Validación de parámetros y consulta paginada de productos separadas del manejo HTTP de la ruta.
 - Documentación del MVP con historias de usuario, modelo de datos y contratos OpenAPI para RF1 a RF5. Los contratos de las operaciones pendientes identifican su estado de implementación.
+- El catálogo excluye los productos dados de baja antes de paginar.
 
 ### Fixed
 

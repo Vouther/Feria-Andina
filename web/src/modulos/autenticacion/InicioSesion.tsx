@@ -6,7 +6,9 @@ type EstadoInicio =
   | { estado: 'autenticado'; rol: 'comprador' | 'cooperativa' }
   | { estado: 'error'; mensaje: string }
 
-export function InicioSesion() {
+export function InicioSesion({
+  alAutenticar,
+}: { alAutenticar?: (cooperativaId: string | null) => void } = {}) {
   const [inicio, actualizarInicio] = useState<EstadoInicio>({
     estado: 'inicial',
   })
@@ -48,6 +50,13 @@ export function InicioSesion() {
       }
       formulario.reset()
       actualizarInicio({ estado: 'autenticado', rol: datos.rol })
+      const cooperativaId =
+        datos.rol === 'cooperativa' &&
+        'cooperativaId' in datos &&
+        typeof datos.cooperativaId === 'string'
+          ? datos.cooperativaId
+          : null
+      alAutenticar?.(cooperativaId)
     } catch {
       actualizarInicio({
         estado: 'error',

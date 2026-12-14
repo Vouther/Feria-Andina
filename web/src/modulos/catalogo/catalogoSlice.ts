@@ -6,6 +6,7 @@ interface EstadoCatalogo {
   estado: 'inicial' | 'cargando' | 'listo' | 'error'
   productos: Producto[]
   cooperativaId: number | null
+  pagina: number
   solicitudId: string | null
 }
 
@@ -13,38 +14,37 @@ const estadoInicial: EstadoCatalogo = {
   estado: 'inicial',
   productos: [],
   cooperativaId: null,
+  pagina: 1,
   solicitudId: null,
 }
 
-export const cargarProductos = createAsyncThunk<Producto[], number>(
-  'catalogo/cargarProductos',
-  async (cooperativaId, { signal }) => {
-    const parametros = new URLSearchParams({
-      cooperativaId: String(cooperativaId),
-      pagina: '1',
-    })
-    const respuesta = await fetch(`/api/productos?${parametros}`, { signal })
+export const cargarProductos = createAsyncThunk<
+  Producto[],
+  { cooperativaId: number; pagina: number }
+>('catalogo/cargarProductos', async ({ cooperativaId, pagina }, { signal }) => {
+  const parametros = new URLSearchParams({
+    cooperativaId: String(cooperativaId),
+    pagina: String(pagina),
+  })
+  const respuesta = await fetch(`/api/productos?${parametros}`, { signal })
 
-    if (!respuesta.ok) {
-      throw new Error(
-        `No se pudo cargar el catálogo (HTTP ${respuesta.status})`,
-      )
-    }
+  if (!respuesta.ok) {
+    throw new Error(`No se pudo cargar el catálogo (HTTP ${respuesta.status})`)
+  }
 
-    const datos: unknown = await respuesta.json()
-    if (
-      typeof datos !== 'object' ||
-      datos === null ||
-      !('productos' in datos) ||
-      !Array.isArray(datos.productos) ||
-      !datos.productos.every(esProducto)
-    ) {
-      throw new Error('La respuesta del catálogo no tiene el formato esperado')
-    }
+  const datos: unknown = await respuesta.json()
+  if (
+    typeof datos !== 'object' ||
+    datos === null ||
+    !('productos' in datos) ||
+    !Array.isArray(datos.productos) ||
+    !datos.productos.every(esProducto)
+  ) {
+    throw new Error('La respuesta del catálogo no tiene el formato esperado')
+  }
 
-    return datos.productos
-  },
-)
+  return datos.productos
+})
 
 const catalogo = createSlice({
   name: 'catalogo',
@@ -55,7 +55,8 @@ const catalogo = createSlice({
       .addCase(cargarProductos.pending, (estado, { meta }) => {
         estado.estado = 'cargando'
         estado.productos = []
-        estado.cooperativaId = meta.arg
+        estado.cooperativaId = meta.arg.cooperativaId
+        estado.pagina = meta.arg.pagina
         estado.solicitudId = meta.requestId
       })
       .addCase(cargarProductos.fulfilled, (estado, { meta, payload }) => {

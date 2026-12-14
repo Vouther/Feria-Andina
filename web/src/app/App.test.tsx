@@ -11,6 +11,52 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
+test('muestra la gestión solo en el catálogo de la cooperativa autenticada', async () => {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn<typeof fetch>().mockImplementation(async (url) => {
+      if (url === '/api/auth/login')
+        return Response.json({
+          usuarioId: '41',
+          rol: 'cooperativa',
+          cooperativaId: '2',
+        })
+      if (url === '/api/cooperativas')
+        return Response.json({
+          cooperativas: [
+            { id: '1', nombre: 'Quebrada del Sol', activa: true },
+            { id: '2', nombre: 'Valle Alto', activa: true },
+          ],
+        })
+      return Response.json({ productos: [] })
+    }),
+  )
+  render(
+    <Provider store={almacen}>
+      <App />
+    </Provider>,
+  )
+  const selector = await screen.findByRole('combobox', {
+    name: 'Elegí una cooperativa',
+  })
+  expect(
+    screen.queryByRole('heading', { name: 'Gestionar productos' }),
+  ).toBeNull()
+  fireEvent.change(screen.getByLabelText('Correo electrónico'), {
+    target: { value: 'cooperativa@example.com' },
+  })
+  fireEvent.change(screen.getByLabelText('Contraseña'), {
+    target: { value: 'contraseña ficticia' },
+  })
+  fireEvent.click(screen.getByRole('button', { name: 'Ingresar' }))
+  await screen.findByRole('heading', { name: 'Gestionar productos' })
+  expect(selector).toHaveProperty('value', '2')
+  fireEvent.change(selector, { target: { value: '1' } })
+  expect(
+    screen.queryByRole('heading', { name: 'Gestionar productos' }),
+  ).toBeNull()
+})
+
 test('muestra los datos de la cooperativa y cambia sus productos al seleccionarla', async () => {
   const solicitar = vi.fn<typeof fetch>()
   solicitar.mockImplementation(async (url) => {

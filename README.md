@@ -128,6 +128,8 @@ La API acepta por defecto el origen local `http://127.0.0.1:5173`. Si cambiás e
 
 ## Catálogo
 
+Para publicar, editar o dar de baja productos, iniciá sesión con una cuenta de cooperativa y abrí **Gestionar productos** en su catálogo. Podés informar el stock o dejarlo vacío si no lo conocés. La baja retira el producto del catálogo y conserva su registro. Consultá [OpenAPI](docs/openapi.yaml) para los permisos, las validaciones y las respuestas de las tres operaciones.
+
 En la página principal, elegí una cooperativa por nombre. El selector consulta `/api/cooperativas` y la ficha muestra su nombre, ID y estado. Para montar el componente desde otra pantalla, importá `Catalogo` de `web/src/modulos/catalogo/Catalogo.tsx` y usalo dentro del `Provider` del almacén existente:
 
 ```tsx
@@ -177,6 +179,8 @@ node --test api/src/modulos/autenticacion/rutas.integracion.test.ts
 ```
 
 Sin esa variable, la suite habitual omite la integración y ejecuta las pruebas de RF1 con dobles de PostgreSQL.
+
+Para RF2, usá el mismo tipo de base de prueba con `FERIA_RF2_TEST_DATABASE_URL` y ejecutá `node --test api/src/modulos/productos/gestion.integracion.test.ts`. Esta suite también aplica las migraciones en su propio esquema y lo elimina al terminar.
 
 El formato del proyecto usa finales de línea LF. Si Git entrega archivos con CRLF en Windows, `npm.cmd run format:check -- --end-of-line auto` permite distinguir esas diferencias de otros problemas de formato.
 

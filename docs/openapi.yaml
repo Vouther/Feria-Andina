@@ -16,7 +16,7 @@ paths:
       operationId: iniciarSesion
       summary: Iniciar sesión con correo y contraseña
       x-requerimiento: RF1
-      x-estado-implementacion: pendiente
+      x-estado-implementacion: implementado
       description: >-
         Recibe solicitudes JSON desde el mismo origen que la web. Busca la cuenta
         por correo y verifica la contraseña contra su hash. Si las credenciales
@@ -24,6 +24,8 @@ paths:
         anterior presentada en la solicitud, si existe. Cada cuenta tiene un rol.
         En el MVP, una cuenta con rol cooperativa administra una sola cooperativa.
         El rol y la cooperativa se obtienen del usuario registrado en el servidor.
+        El login admite hasta cinco intentos por correo y treinta por dirección
+        de conexión en una ventana de quince minutos.
       requestBody:
         required: true
         content:
@@ -857,9 +859,11 @@ components:
         correo:
           type: string
           format: email
+          maxLength: 254
         contrasena:
           type: string
           minLength: 1
+          maxLength: 1024
           writeOnly: true
     UsuarioAutenticado:
       type: object

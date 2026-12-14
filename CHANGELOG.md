@@ -11,11 +11,14 @@ Este archivo registra los cambios relevantes de Feria Andina. El formato sigue [
 - Cálculo del carrito con descuentos y redondeo del total a dos decimales.
 - Pruebas del catálogo con Supertest y Testing Library, y medición de cobertura del carrito con Vitest.
 - Especificación OpenAPI de `GET /api/productos` con parámetros, esquemas y ejemplos de respuesta.
+- Inicio de sesión con correo y contraseña para compradores y administradores de cooperativa, con formulario web, `POST /api/auth/login` y aprovisionamiento local de cuentas (RF1).
+- Pruebas de los límites de credenciales e intentos, del formulario y del inicio de sesión contra una base PostgreSQL de prueba.
 
 ### Changed
 
 - Guía de instalación, configuración, ejecución y pruebas de la API y la web, verificada desde una copia limpia.
 - Validación de parámetros y consulta paginada de productos separadas del manejo HTTP de la ruta.
+- Documentación del MVP con historias de usuario, modelo de datos y contratos OpenAPI para RF1 a RF5. Los contratos de las operaciones pendientes identifican su estado de implementación.
 
 ### Fixed
 
@@ -25,3 +28,4 @@ Este archivo registra los cambios relevantes de Feria Andina. El formato sigue [
 
 - Los registros de errores de productos omiten los detalles internos de PostgreSQL y la ruta conserva su respuesta `503`.
 - La configuración local carga la contraseña de PostgreSQL desde el entorno y Compose la monta como secreto. Se retiró la contraseña incrustada y se invalidó la anterior en la base de desarrollo.
+- El login verifica el origen de las escrituras, limita los intentos y guarda hashes de contraseñas y de identificadores de sesión. La sesión se entrega por cookie `HttpOnly`, vence a las ocho horas y se revoca al reemplazarla.

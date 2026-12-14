@@ -59,7 +59,7 @@ RF5 suma las cantidades de `detalle_pedidos` de los pedidos entregados de la coo
 
 ## Contrato de endpoints
 
-Las operaciones requieren la sesión por cookie definida en [OpenAPI para RF1](openapi.yaml), pendiente de implementación. La API obtiene el `usuarioId`, el rol y la cooperativa del contexto autenticado en el servidor. Las escrituras requieren un encabezado `Origin` que coincida con el origen configurado de la web. Los identificadores se representan como cadenas. Los importes y descuentos se devuelven como cadenas decimales y `moneda` siempre es `ARS`.
+Las operaciones requieren la sesión por cookie definida en [OpenAPI para RF1](openapi.yaml). La API obtiene el `usuarioId`, el rol y la cooperativa del contexto autenticado en el servidor. Las escrituras requieren un encabezado `Origin` que coincida con el origen configurado de la web. Los identificadores se representan como cadenas. Los importes y descuentos se devuelven como cadenas decimales y `moneda` siempre es `ARS`.
 
 La consulta, la confirmación y el avance del estado usan el mismo formato de ID de pedido. Antes de buscar el pedido en PostgreSQL, se valida la forma decimal y el rango exacto sin convertir el ID a `Number`. Si el ID es inválido se devuelve `400` con `{"error":"Identificador de pedido inválido"}`. Si es válido y el pedido no existe o queda fuera del alcance del usuario se devuelve `404` con `{"error":"Pedido no encontrado"}`.
 
@@ -305,6 +305,6 @@ Las operaciones de escritura devuelven `403` con `{"error":"Origen no permitido"
 ### Pendientes de revisión
 
 - Falta precisar qué formatos de identificadores de productos y cooperativas acepta el cuerpo de creación de pedidos.
-- Falta implementar el login y la validación de sesión de RF1. Las operaciones de pedidos y ventas usarán el rol y la cooperativa resueltos en el servidor.
+- Falta conectar las operaciones de pedidos y ventas al servicio de sesiones de RF1 para resolver el rol y la cooperativa en el servidor.
 - Falta definir cómo exponer el rechazo previo a la confirmación. El `PATCH` operativo de RF4 cubre preparación y entrega.
 - El modelo conserva el descuento aplicado, pero aún falta definir de qué dato o regla del catálogo obtiene la API el descuento vigente en el momento de la compra.

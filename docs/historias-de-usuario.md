@@ -30,6 +30,8 @@ Implementación en el [PR #3 · Gestión de productos y stock](https://github.co
 
 «Como comprador, quiero armar y confirmar un pedido con productos del catálogo, para encargar las cantidades que necesito según el stock disponible».
 
+Implementación en el [PR #4 · Armado y confirmación de pedidos](https://github.com/Vouther/Feria-Andina/pull/4).
+
 ### Criterios de aceptación
 
 - El comprador puede seleccionar productos e indicar la cantidad de cada uno al armar el pedido.

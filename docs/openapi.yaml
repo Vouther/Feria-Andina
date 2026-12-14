@@ -351,7 +351,7 @@ paths:
       operationId: crearPedidos
       summary: Crear pedidos desde el carrito
       x-requerimiento: RF3
-      x-estado-implementacion: pendiente
+      x-estado-implementacion: implementado
       security:
         - SesionCookie: []
       description: >-
@@ -359,7 +359,8 @@ paths:
         el comprador de la sesión y crea un pedido pendiente de confirmación
         por cooperativa. Cada grupo se procesa en su propia transacción.
         La API valida que cada producto exista, pertenezca a la cooperativa y
-        tenga stock informado, y obtiene precios y descuentos del servidor.
+        tenga stock informado y obtiene los precios del servidor. El catálogo
+        actual no configura descuentos, por lo que se registra 0.
         La creación deja intacto el inventario. El stock suficiente se verifica
         al confirmar cada pedido.
       requestBody:
@@ -393,13 +394,13 @@ paths:
                     creadoEn: '2026-12-04T19:30:00Z'
                     estado: pendiente_confirmacion
                     moneda: ARS
-                    total: '15.02'
+                    total: '30.03'
                     lineas:
                       - productoId: '21'
                         cantidad: 3
                         precioListaUnitario: '10.01'
-                        descuentoAplicado: '0.5'
-                        precioUnitarioFinal: '5.005'
+                        descuentoAplicado: '0'
+                        precioUnitarioFinal: '10.01'
                 fallidos:
                   - cooperativaId: '8'
                     codigoHttp: 422
@@ -460,7 +461,7 @@ paths:
       operationId: consultarPedido
       summary: Consultar un pedido por ID
       x-requerimiento: RF3
-      x-estado-implementacion: pendiente
+      x-estado-implementacion: implementado
       security:
         - SesionCookie: []
       description: >-
@@ -483,13 +484,13 @@ paths:
                 creadoEn: '2026-12-04T19:30:00Z'
                 estado: confirmado
                 moneda: ARS
-                total: '15.02'
+                total: '30.03'
                 lineas:
                   - productoId: '21'
                     cantidad: 3
                     precioListaUnitario: '10.01'
-                    descuentoAplicado: '0.5'
-                    precioUnitarioFinal: '5.005'
+                    descuentoAplicado: '0'
+                    precioUnitarioFinal: '10.01'
         '400':
           description: El identificador no cumple el formato aceptado.
           content:
@@ -515,7 +516,7 @@ paths:
       operationId: confirmarPedido
       summary: Confirmar un pedido propio
       x-requerimiento: RF3
-      x-estado-implementacion: pendiente
+      x-estado-implementacion: implementado
       security:
         - SesionCookie: []
       description: >-
@@ -949,9 +950,7 @@ components:
             required: [cooperativaId, productos]
             properties:
               cooperativaId:
-                type: string
-                minLength: 1
-                description: El formato definitivo del identificador en el carrito queda pendiente.
+                $ref: '#/components/schemas/IdentificadorBigint'
               productos:
                 type: array
                 minItems: 1
@@ -961,12 +960,11 @@ components:
                   required: [productoId, cantidad]
                   properties:
                     productoId:
-                      type: string
-                      minLength: 1
-                      description: El formato definitivo del identificador en el carrito queda pendiente.
+                      $ref: '#/components/schemas/IdentificadorBigint'
                     cantidad:
                       type: integer
                       minimum: 1
+                      maximum: 2147483647
     PedidosCreados:
       type: object
       required: [pedidos, fallidos]
@@ -1072,6 +1070,8 @@ components:
           pattern: '^[0-9]+(\.[0-9]+)?$'
           description: Precio histórico con descuento, con precisión previa al redondeo del total.
     IdentificadorPedido:
+      $ref: '#/components/schemas/IdentificadorBigint'
+    IdentificadorBigint:
       type: string
       pattern: '^[1-9][0-9]{0,18}$'
       description: >-

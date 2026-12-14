@@ -14,6 +14,8 @@ Este archivo registra los cambios relevantes de Feria Andina. El formato sigue [
 - Inicio de sesión con correo y contraseña para compradores y administradores de cooperativa, con formulario web, `POST /api/auth/login` y aprovisionamiento local de cuentas (RF1).
 - Pruebas de los límites de credenciales e intentos, del formulario y del inicio de sesión contra una base PostgreSQL de prueba.
 - Alta, edición y baja lógica de productos desde el catálogo de la cooperativa autenticada, con edición de stock y pruebas de integración (RF2).
+- Carrito por cooperativa, creación de pedidos pendientes, consulta por identificador y confirmación por el comprador titular (RF3).
+- Pruebas de integración de pedidos con PostgreSQL, incluidos los reintentos y la confirmación concurrente con stock limitado.
 
 ### Changed
 
@@ -21,6 +23,7 @@ Este archivo registra los cambios relevantes de Feria Andina. El formato sigue [
 - Validación de parámetros y consulta paginada de productos separadas del manejo HTTP de la ruta.
 - Documentación del MVP con historias de usuario, modelo de datos y contratos OpenAPI para RF1 a RF5. Los contratos de las operaciones pendientes identifican su estado de implementación.
 - El catálogo excluye los productos dados de baja antes de paginar.
+- El stock se descuenta al confirmar el pedido, después de validar todas sus líneas en una misma transacción.
 
 ### Fixed
 

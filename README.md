@@ -64,7 +64,7 @@ Con Docker Desktop iniciado, ejecutá desde la terminal donde cargaste la creden
 docker compose up -d --wait postgres
 ```
 
-Para inicializar el catálogo y el inicio de sesión, ejecutá desde la misma terminal:
+Para inicializar el catálogo, el inicio de sesión y los pedidos, ejecutá desde la misma terminal:
 
 ```powershell
 Get-Content -Encoding UTF8 -Raw api/sql/001_catalogo.sql |
@@ -72,6 +72,8 @@ Get-Content -Encoding UTF8 -Raw api/sql/001_catalogo.sql |
 Get-Content -Encoding UTF8 -Raw api/sql/002_stock_productos.sql |
   docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U feria -d feria_andina
 Get-Content -Encoding UTF8 -Raw api/sql/003_autenticacion.sql |
+  docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U feria -d feria_andina
+Get-Content -Encoding UTF8 -Raw api/sql/004_pedidos.sql |
   docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U feria -d feria_andina
 ```
 
@@ -138,7 +140,15 @@ En la página principal, elegí una cooperativa por nombre. El selector consulta
 
 El catálogo solicita la página 1 a `/api/productos` con el ID seleccionado. La respuesta contiene `{ productos }` y cada producto tiene `id`, `nombre`, `precio` como cadena decimal y `stock` como entero no negativo o `null`. Un `0` se muestra como **Sin stock** y `null` como **Stock no informado**. En una base que ya tiene las tablas del catálogo, aplicá `002_stock_productos.sql` para incorporar este campo.
 
-Consultá la [documentación del catálogo](docs/catalogo.md) para ver el flujo de Redux y las pruebas, y la [guía de diseño](docs/diseno-feria-andina.md) para reutilizar los estilos. [OpenAPI](docs/openapi.yaml) documenta el inicio de sesión, las consultas de catálogo y los contratos pendientes del MVP. El [contrato de pedidos](docs/api-pedidos.md) describe un módulo pendiente de implementación.
+Consultá la [documentación del catálogo](docs/catalogo.md) para ver el flujo de Redux y las pruebas, y la [guía de diseño](docs/diseno-feria-andina.md) para reutilizar los estilos. [OpenAPI](docs/openapi.yaml) documenta las operaciones del MVP y marca las que todavía están pendientes.
+
+## Pedidos
+
+Iniciá sesión como comprador y agregá productos al carrito desde el catálogo. Ajustá las cantidades, creá los pedidos agrupados por cooperativa y confirmá cada pedido. Crear un pedido deja el inventario intacto. Al confirmar, la API valida el stock de cada línea y descuenta las cantidades en una sola transacción. Si falta disponibilidad, el pedido sigue pendiente. Podés volver a consultarlo desde el carrito con su número.
+
+Si falla la creación para una cooperativa, los pedidos de las otras se conservan y el carrito mantiene los productos del grupo fallido. Cada pedido guarda el precio del momento de la creación. El catálogo actual registra descuento cero.
+
+El [contrato de pedidos](docs/api-pedidos.md) describe la creación, consulta y confirmación implementadas y el flujo de preparación y entrega pendiente.
 
 ## Estructura
 
@@ -181,6 +191,8 @@ node --test api/src/modulos/autenticacion/rutas.integracion.test.ts
 Sin esa variable, la suite habitual omite la integración y ejecuta las pruebas de RF1 con dobles de PostgreSQL.
 
 Para RF2, usá el mismo tipo de base de prueba con `FERIA_RF2_TEST_DATABASE_URL` y ejecutá `node --test api/src/modulos/productos/gestion.integracion.test.ts`. Esta suite también aplica las migraciones en su propio esquema y lo elimina al terminar.
+
+Para RF3, configurá `FERIA_RF3_TEST_DATABASE_URL` y ejecutá `node --test api/src/modulos/pedidos/rutas.integracion.test.ts`. La suite usa un esquema aislado y comprueba la creación por cooperativa, el alcance de la consulta y el descuento de inventario.
 
 El formato del proyecto usa finales de línea LF. Si Git entrega archivos con CRLF en Windows, `npm.cmd run format:check -- --end-of-line auto` permite distinguir esas diferencias de otros problemas de formato.
 

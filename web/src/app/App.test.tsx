@@ -11,6 +11,53 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
+test('un comprador puede agregar un producto desde el catálogo a su carrito', async () => {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn<typeof fetch>().mockImplementation(async (url) => {
+      if (url === '/api/auth/login')
+        return Response.json({
+          usuarioId: '41',
+          rol: 'comprador',
+          cooperativaId: null,
+        })
+      if (url === '/api/cooperativas')
+        return Response.json({
+          cooperativas: [{ id: '7', nombre: 'Quebrada', activa: true }],
+        })
+      return Response.json({
+        productos: [{ id: '21', nombre: 'Quinoa', precio: '10.01', stock: 2 }],
+      })
+    }),
+  )
+  render(
+    <Provider store={almacen}>
+      <App />
+    </Provider>,
+  )
+  await screen.findByRole('heading', { name: 'Quinoa' })
+  expect(
+    screen.queryByRole('button', { name: 'Agregar Quinoa al carrito' }),
+  ).toBeNull()
+  fireEvent.change(screen.getByLabelText('Correo electrónico'), {
+    target: { value: 'comprador@example.com' },
+  })
+  fireEvent.change(screen.getByLabelText('Contraseña'), {
+    target: { value: 'contraseña ficticia' },
+  })
+  fireEvent.click(screen.getByRole('button', { name: 'Ingresar' }))
+  fireEvent.click(
+    await screen.findByRole('button', { name: 'Agregar Quinoa al carrito' }),
+  )
+  expect(screen.getByLabelText('Cantidad de Quinoa')).toHaveProperty(
+    'value',
+    '1',
+  )
+  expect(
+    screen.getByRole('link', { name: 'Carrito (1)' }).getAttribute('href'),
+  ).toBe('#carrito')
+})
+
 test('muestra la gestión solo en el catálogo de la cooperativa autenticada', async () => {
   vi.stubGlobal(
     'fetch',

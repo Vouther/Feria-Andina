@@ -1,9 +1,12 @@
 import { useEffect, useState } from 'react'
+import { Carrito } from '../carrito/Carrito'
+import { agregarProducto } from '../carrito/carritoSlice'
 import { InicioSesion } from '../modulos/autenticacion/InicioSesion'
 import { Catalogo } from '../modulos/catalogo/Catalogo'
 import { consultarCooperativas } from '../modulos/catalogo/cooperativa'
 import type { Cooperativa } from '../modulos/catalogo/cooperativa'
 import { EstadoServicios } from '../modulos/salud/EstadoServicios'
+import { useAppDispatch, useAppSelector } from './hooks'
 import estilos from './App.module.css'
 
 type EstadoCooperativas =
@@ -11,6 +14,10 @@ type EstadoCooperativas =
   | { estado: 'listo'; cooperativas: Cooperativa[] }
 
 export function App() {
+  const dispatch = useAppDispatch()
+  const productosCarrito = useAppSelector((estado) => estado.carrito.length)
+  const [esComprador, guardarComprador] = useState(false)
+  const [revisionCatalogo, revisarCatalogo] = useState(0)
   const [listado, guardarListado] = useState<EstadoCooperativas>({
     estado: 'cargando',
   })
@@ -61,6 +68,7 @@ export function App() {
             </a>
             <a href="#cooperativa">Cooperativa</a>
             <a href="#sesion">Iniciar sesión</a>
+            {esComprador && <a href="#carrito">Carrito ({productosCarrito})</a>}
           </nav>
         </div>
       </header>
@@ -159,16 +167,38 @@ export function App() {
                 key={cooperativa.id}
                 cooperativaId={Number(cooperativa.id)}
                 puedeGestionar={cooperativa.id === cooperativaPropia}
+                revisionExterna={revisionCatalogo}
+                alAgregarProducto={
+                  esComprador
+                    ? (producto) =>
+                        dispatch(
+                          agregarProducto({
+                            producto,
+                            cooperativaId: cooperativa.id,
+                            cooperativaNombre: cooperativa.nombre,
+                          }),
+                        )
+                    : undefined
+                }
               />
             )}
           </div>
         </div>
         <InicioSesion
-          alAutenticar={(id) => {
+          alAutenticar={(id, rol) => {
             guardarCooperativaPropia(id)
+            guardarComprador(rol === 'comprador')
             if (id) seleccionarCooperativa(id)
           }}
         />
+        {esComprador && (
+          <Carrito
+            alConfirmar={(id) => {
+              if (id === cooperativa?.id)
+                revisarCatalogo((actual) => actual + 1)
+            }}
+          />
+        )}
       </main>
 
       <footer className={estilos.pie}>

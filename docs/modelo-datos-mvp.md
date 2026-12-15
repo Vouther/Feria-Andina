@@ -177,7 +177,7 @@ RETURNING id::text AS id, estado;
 
 ## RF5 · Unidades vendidas por producto y mes
 
-`$1` es la cooperativa autenticada. `$2` es el inicio del mes `desde` y `$3` el inicio del mes siguiente a `hasta`, ambos calculados en `America/Argentina/Buenos_Aires` y enviados como instantes con zona. El límite exclusivo de `$3` incluye el último mes completo. Las entregas históricas de productos dados de baja siguen en el reporte. [Conversión de zonas horarias en PostgreSQL](https://www.postgresql.org/docs/18/functions-datetime.html)
+`$1` es la cooperativa autenticada. `$2` y `$3` son los meses `desde` y `hasta` en formato `YYYY-MM`. PostgreSQL calcula los límites en `America/Argentina/Buenos_Aires`. Al excluir el inicio del mes siguiente a `hasta`, se incluye el último mes completo. Las entregas históricas de productos dados de baja siguen en el reporte. [Conversión de zonas horarias en PostgreSQL](https://www.postgresql.org/docs/18/functions-datetime.html)
 
 ```sql
 SELECT to_char(p.entregado_en AT TIME ZONE 'America/Argentina/Buenos_Aires',
@@ -190,15 +190,15 @@ JOIN detalle_pedidos AS d
 JOIN productos AS pr
   ON pr.id = d.producto_id AND pr.cooperativa_id = d.cooperativa_id
 WHERE p.cooperativa_id = $1 AND p.estado = 'entregado'
-  AND p.entregado_en >= $2::timestamptz
-  AND p.entregado_en < $3::timestamptz
+  AND p.entregado_en >= (($2 || '-01')::timestamp AT TIME ZONE 'America/Argentina/Buenos_Aires')
+  AND p.entregado_en < ((($3 || '-01')::timestamp + interval '1 month') AT TIME ZONE 'America/Argentina/Buenos_Aires')
 GROUP BY mes, d.producto_id, pr.nombre
 ORDER BY mes, unidades_vendidas DESC, d.producto_id;
 ```
 
 ## Índices y decisiones pendientes
 
-- Reutilizar el índice `productos (cooperativa_id, id)` para la paginación. Las claves primarias y únicas cubren el correo, el token y las líneas por pedido. Para ventas se propone un índice parcial en `pedidos (cooperativa_id, entregado_en)` con `WHERE estado = 'entregado'`.
+- Reutilizar el índice `productos (cooperativa_id, id)` para la paginación. Las claves primarias y únicas cubren el correo, el token y las líneas por pedido. La migración [005_ventas.sql](../api/sql/005_ventas.sql) crea el índice parcial de ventas en `pedidos (cooperativa_id, entregado_en)` con `WHERE estado = 'entregado'`.
 - Definir el origen de los descuentos configurables. Los pedidos actuales registran descuento cero.
 - Acordar cómo responder si un producto fue dado de baja mientras está en un carrito o en un pedido pendiente de confirmación.
 - Definir cómo se expone el rechazo previo.

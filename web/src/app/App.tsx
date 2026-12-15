@@ -7,6 +7,7 @@ import { consultarCooperativas } from '../modulos/catalogo/cooperativa'
 import type { Cooperativa } from '../modulos/catalogo/cooperativa'
 import { GestionPedidos } from '../modulos/pedidos/GestionPedidos'
 import { EstadoServicios } from '../modulos/salud/EstadoServicios'
+import { PanelVentas } from '../modulos/ventas/PanelVentas'
 import { useAppDispatch, useAppSelector } from './hooks'
 import estilos from './App.module.css'
 
@@ -71,6 +72,7 @@ export function App() {
             <a href="#sesion">Iniciar sesión</a>
             {esComprador && <a href="#carrito">Carrito ({productosCarrito})</a>}
             {cooperativaPropia && <a href="#pedidos-cooperativa">Pedidos</a>}
+            {cooperativaPropia && <a href="#ventas-cooperativa">Ventas</a>}
           </nav>
         </div>
       </header>
@@ -194,6 +196,7 @@ export function App() {
           }}
         />
         {cooperativaPropia && <GestionPedidos />}
+        {cooperativaPropia && <PanelVentas />}
         {esComprador && (
           <Carrito
             alConfirmar={(id) => {

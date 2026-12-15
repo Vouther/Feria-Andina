@@ -148,7 +148,9 @@ Iniciá sesión como comprador y agregá productos al carrito desde el catálogo
 
 Si falla la creación para una cooperativa, los pedidos de las otras se conservan y el carrito mantiene los productos del grupo fallido. Cada pedido guarda el precio del momento de la creación. El catálogo actual registra descuento cero.
 
-El [contrato de pedidos](docs/api-pedidos.md) describe la creación, consulta y confirmación implementadas y el flujo de preparación y entrega pendiente.
+Si administrás una cooperativa, abrí **Gestionar pedidos** y consultá un pedido propio por su número. El panel muestra la siguiente acción disponible en la secuencia **Recibido → Preparado → Entregado**. El avance conserva precios, cantidades e inventario. La primera entrega guarda su fecha y un reintento conserva esa fecha.
+
+El [contrato de pedidos](docs/api-pedidos.md) describe la creación, consulta, confirmación y el avance operativo.
 
 ## Estructura
 
@@ -192,7 +194,7 @@ Sin esa variable, la suite habitual omite la integración y ejecuta las pruebas 
 
 Para RF2, usá el mismo tipo de base de prueba con `FERIA_RF2_TEST_DATABASE_URL` y ejecutá `node --test api/src/modulos/productos/gestion.integracion.test.ts`. Esta suite también aplica las migraciones en su propio esquema y lo elimina al terminar.
 
-Para RF3, configurá `FERIA_RF3_TEST_DATABASE_URL` y ejecutá `node --test api/src/modulos/pedidos/rutas.integracion.test.ts`. La suite usa un esquema aislado y comprueba la creación por cooperativa, el alcance de la consulta y el descuento de inventario.
+Para RF3 y RF4, configurá `FERIA_RF3_TEST_DATABASE_URL` y ejecutá `node --test api/src/modulos/pedidos/rutas.integracion.test.ts`. La suite usa un esquema aislado y comprueba creación, consulta, confirmación, permisos de la cooperativa y avance operativo.
 
 El formato del proyecto usa finales de línea LF. Si Git entrega archivos con CRLF en Windows, `npm.cmd run format:check -- --end-of-line auto` permite distinguir esas diferencias de otros problemas de formato.
 

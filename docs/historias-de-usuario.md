@@ -42,6 +42,8 @@ Implementación en el [PR #4 · Armado y confirmación de pedidos](https://githu
 
 «Como cooperativa, quiero actualizar el estado de mis pedidos, para registrar cuáles recibí, preparé y entregué».
 
+Implementación en el [PR #5 · Estados del pedido](https://github.com/Vouther/Feria-Andina/pull/5).
+
 ### Criterios de aceptación
 
 - Un pedido recibido puede pasar a preparado, y uno preparado puede pasar a entregado.

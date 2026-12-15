@@ -9,7 +9,12 @@ import { validarOrigen } from '../autenticacion/origen.ts'
 import { resolverSesion } from '../autenticacion/sesiones.ts'
 import type { UsuarioAutenticado } from '../autenticacion/sesiones.ts'
 import { esId, leerCarrito } from './carrito.ts'
-import { confirmarPedido, consultarPedido, crearPedidos } from './servicio.ts'
+import {
+  avanzarEstadoPedido,
+  confirmarPedido,
+  consultarPedido,
+  crearPedidos,
+} from './servicio.ts'
 
 const solicitudInvalida = { error: 'Solicitud inválida' }
 const idInvalido = { error: 'Identificador de pedido inválido' }
@@ -102,6 +107,35 @@ const confirmar = conSesion(async (solicitud, respuesta, usuario) => {
   respuesta.json(confirmacion)
 })
 
+const avanzar = conSesion(async (solicitud, respuesta, usuario) => {
+  const { id } = solicitud.params
+  if (!esId(id)) {
+    respuesta.status(400).json(idInvalido)
+    return
+  }
+  const cuerpo = solicitud.body
+  if (
+    !cuerpo ||
+    typeof cuerpo !== 'object' ||
+    !('estado' in cuerpo) ||
+    typeof cuerpo.estado !== 'string'
+  ) {
+    respuesta.status(400).json(solicitudInvalida)
+    return
+  }
+  if (cuerpo.estado !== 'preparado' && cuerpo.estado !== 'entregado') {
+    respuesta.status(422).json({ error: 'Estado inválido' })
+    return
+  }
+
+  const resultado = await avanzarEstadoPedido(id, cuerpo.estado, usuario)
+  if ('error' in resultado) {
+    respuesta.status(resultado.codigo).json({ error: resultado.error })
+    return
+  }
+  respuesta.json(resultado)
+})
+
 export const rutasPedidos = Router()
 rutasPedidos.post(
   '/',
@@ -112,3 +146,10 @@ rutasPedidos.post(
 )
 rutasPedidos.get('/:id', consultar)
 rutasPedidos.post('/:id/confirmacion', validarOrigen, confirmar)
+rutasPedidos.patch(
+  '/:id/estado',
+  validarOrigen,
+  json({ limit: '16kb', inflate: false }),
+  responderJsonInvalido,
+  avanzar,
+)

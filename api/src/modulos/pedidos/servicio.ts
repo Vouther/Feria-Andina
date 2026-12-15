@@ -80,6 +80,20 @@ function parametrosAlcance(id: string, usuario: UsuarioAutenticado) {
   return [id, usuario.rol, usuario.usuarioId, usuario.cooperativaId]
 }
 
+async function bloquearPedido(
+  cliente: PoolClient,
+  id: string,
+  usuario: UsuarioAutenticado,
+) {
+  const { rows } = await cliente.query<{ id: string; estado: EstadoPedido }>(
+    'SELECT p.id::text, p.estado FROM pedidos AS p WHERE ' +
+      alcance +
+      ' FOR NO KEY UPDATE',
+    parametrosAlcance(id, usuario),
+  )
+  return rows[0]
+}
+
 export async function consultarPedido(
   id: string,
   usuario: UsuarioAutenticado,
@@ -200,14 +214,7 @@ export async function confirmarPedido(
   usuario: UsuarioAutenticado,
 ): Promise<Confirmacion> {
   return enTransaccion(async (cliente) => {
-    const {
-      rows: [pedido],
-    } = await cliente.query<{ id: string; estado: EstadoPedido }>(
-      'SELECT p.id::text, p.estado FROM pedidos AS p WHERE ' +
-        alcance +
-        ' FOR NO KEY UPDATE',
-      parametrosAlcance(id, usuario),
-    )
+    const pedido = await bloquearPedido(cliente, id, usuario)
     if (!pedido) return { codigo: 404, error: 'Pedido no encontrado' }
     if (usuario.rol !== 'comprador')
       return { codigo: 403, error: 'No tenés permiso para confirmar el pedido' }
@@ -250,5 +257,45 @@ export async function confirmarPedido(
     if (actualizacion.rowCount !== 1)
       throw new Error('No se pudo actualizar el estado')
     return { id, estado: 'confirmado' }
+  })
+}
+
+export type EstadoOperativo = 'preparado' | 'entregado'
+
+const estadoAnterior: Record<EstadoOperativo, EstadoPedido> = {
+  preparado: 'confirmado',
+  entregado: 'preparado',
+}
+
+type ResultadoOperativo =
+  | { id: string; estado: EstadoOperativo }
+  | { codigo: 403 | 404 | 409; error: string }
+
+export async function avanzarEstadoPedido(
+  id: string,
+  destino: EstadoOperativo,
+  usuario: UsuarioAutenticado,
+): Promise<ResultadoOperativo> {
+  return enTransaccion(async (cliente) => {
+    const pedido = await bloquearPedido(cliente, id, usuario)
+    if (!pedido) return { codigo: 404, error: 'Pedido no encontrado' }
+    if (usuario.rol !== 'cooperativa')
+      return {
+        codigo: 403,
+        error: 'No tenés permiso para cambiar el estado del pedido',
+      }
+    if (pedido.estado === destino) return { id: pedido.id, estado: destino }
+    if (pedido.estado !== estadoAnterior[destino])
+      return { codigo: 409, error: 'Transición de estado no permitida' }
+
+    const { rowCount } = await cliente.query(
+      "UPDATE pedidos SET estado = $3, entregado_en = CASE WHEN $3 = 'entregado'" +
+        ' THEN statement_timestamp() ELSE entregado_en END' +
+        ' WHERE id = $1 AND cooperativa_id = $2 AND estado = $4',
+      [id, usuario.cooperativaId, destino, pedido.estado],
+    )
+    if (rowCount !== 1)
+      throw new Error('No se pudo avanzar el estado del pedido')
+    return { id: pedido.id, estado: destino }
   })
 }

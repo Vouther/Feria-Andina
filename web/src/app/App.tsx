@@ -5,6 +5,7 @@ import { InicioSesion } from '../modulos/autenticacion/InicioSesion'
 import { Catalogo } from '../modulos/catalogo/Catalogo'
 import { consultarCooperativas } from '../modulos/catalogo/cooperativa'
 import type { Cooperativa } from '../modulos/catalogo/cooperativa'
+import { GestionPedidos } from '../modulos/pedidos/GestionPedidos'
 import { EstadoServicios } from '../modulos/salud/EstadoServicios'
 import { useAppDispatch, useAppSelector } from './hooks'
 import estilos from './App.module.css'
@@ -69,6 +70,7 @@ export function App() {
             <a href="#cooperativa">Cooperativa</a>
             <a href="#sesion">Iniciar sesión</a>
             {esComprador && <a href="#carrito">Carrito ({productosCarrito})</a>}
+            {cooperativaPropia && <a href="#pedidos-cooperativa">Pedidos</a>}
           </nav>
         </div>
       </header>
@@ -191,6 +193,7 @@ export function App() {
             if (id) seleccionarCooperativa(id)
           }}
         />
+        {cooperativaPropia && <GestionPedidos />}
         {esComprador && (
           <Carrito
             alConfirmar={(id) => {

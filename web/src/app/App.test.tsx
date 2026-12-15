@@ -56,6 +56,9 @@ test('un comprador puede agregar un producto desde el catálogo a su carrito', a
   expect(
     screen.getByRole('link', { name: 'Carrito (1)' }).getAttribute('href'),
   ).toBe('#carrito')
+  expect(
+    screen.queryByRole('heading', { name: 'Gestionar pedidos' }),
+  ).toBeNull()
 })
 
 test('muestra la gestión solo en el catálogo de la cooperativa autenticada', async () => {
@@ -97,6 +100,9 @@ test('muestra la gestión solo en el catálogo de la cooperativa autenticada', a
   })
   fireEvent.click(screen.getByRole('button', { name: 'Ingresar' }))
   await screen.findByRole('heading', { name: 'Gestionar productos' })
+  expect(
+    screen.getByRole('heading', { name: 'Gestionar pedidos' }),
+  ).toBeDefined()
   expect(selector).toHaveProperty('value', '2')
   fireEvent.change(selector, { target: { value: '1' } })
   expect(

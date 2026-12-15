@@ -122,3 +122,29 @@ export async function consultarPedidoWeb(id: string): Promise<PedidoCarrito> {
   if (respuesta.ok && esPedido(cuerpo) && cuerpo.id === id) return cuerpo
   throw new Error(mensajeError(cuerpo))
 }
+
+export type DestinoPedido = 'preparado' | 'entregado'
+
+export async function avanzarPedidoWeb(
+  id: string,
+  estado: DestinoPedido,
+): Promise<EstadoDePedido> {
+  const respuesta = await fetch(
+    '/api/pedidos/' + encodeURIComponent(id) + '/estado',
+    {
+      method: 'PATCH',
+      credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ estado }),
+    },
+  )
+  const cuerpo: unknown = await respuesta.json().catch(() => null)
+  if (
+    respuesta.ok &&
+    esEstadoPedido(cuerpo) &&
+    cuerpo.id === id &&
+    cuerpo.estado === estado
+  )
+    return cuerpo
+  throw new Error(mensajeError(cuerpo))
+}

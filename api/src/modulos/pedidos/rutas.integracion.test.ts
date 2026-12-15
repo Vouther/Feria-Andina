@@ -8,7 +8,7 @@ import request from 'supertest'
 const urlPrueba = process.env.FERIA_RF3_TEST_DATABASE_URL
 
 test(
-  'RF3 guarda, consulta y confirma pedidos con PostgreSQL',
+  'RF3 y RF4 operan pedidos con PostgreSQL',
   {
     skip: urlPrueba
       ? false
@@ -321,6 +321,60 @@ test(
               ).rows,
               [{ stock: 0 }],
             )
+          },
+        )
+        await contexto.test(
+          'PATCH solo permite a la cooperativa titular preparar y entregar una vez',
+          async () => {
+            const productoId = await prepararProducto(cooperativaId, 4)
+            const id = leerId(
+              (await enviar([grupo(cooperativaId, productoId, 2)]).expect(201))
+                .body,
+            )
+            const avanzar = (
+              estado: string,
+              cookie = administradorPropio.cookie,
+            ) =>
+              agente
+                .patch('/api/pedidos/' + id + '/estado')
+                .set('Origin', origen)
+                .set('Cookie', cookie)
+                .send({ estado })
+            const conflicto = { error: 'Transición de estado no permitida' }
+            await avanzar('preparado').expect(409, conflicto)
+            await confirmar(id).expect(200, { id, estado: 'confirmado' })
+            const historico = (await ver(id).expect(200)).body
+
+            await avanzar('preparado', administradorAjeno.cookie).expect(404, {
+              error: 'Pedido no encontrado',
+            })
+            await avanzar('preparado', comprador.cookie).expect(403, {
+              error: 'No tenés permiso para cambiar el estado del pedido',
+            })
+            await avanzar('entregado').expect(409, conflicto)
+            await ver(id).expect(200, historico)
+            await avanzar('preparado').expect(200, { id, estado: 'preparado' })
+            await avanzar('preparado').expect(200, { id, estado: 'preparado' })
+
+            const fechaEntrega = async () => {
+              const { rows } = await baseDatos.query<{
+                entregado_en: string | null
+              }>('SELECT entregado_en::text FROM pedidos WHERE id = $1', [id])
+              return rows[0]?.entregado_en
+            }
+            assert.equal(await fechaEntrega(), null)
+            await avanzar('entregado').expect(200, { id, estado: 'entregado' })
+            const registrada = await fechaEntrega()
+            assert.ok(registrada)
+            await avanzar('entregado').expect(200, { id, estado: 'entregado' })
+            await avanzar('preparado').expect(409, conflicto)
+            assert.equal(await fechaEntrega(), registrada)
+            await ver(id).expect(200, { ...historico, estado: 'entregado' })
+            const { rows } = await baseDatos.query(
+              'SELECT stock FROM productos WHERE id = $1',
+              [productoId],
+            )
+            assert.deepEqual(rows, [{ stock: 2 }])
           },
         )
       } finally {

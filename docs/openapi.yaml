@@ -595,7 +595,7 @@ paths:
       operationId: cambiarEstadoPedido
       summary: Avanzar el estado de un pedido
       x-requerimiento: RF4
-      x-estado-implementacion: pendiente
+      x-estado-implementacion: implementado
       security:
         - SesionCookie: []
       description: >-

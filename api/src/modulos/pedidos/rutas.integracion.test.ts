@@ -8,7 +8,7 @@ import request from 'supertest'
 const urlPrueba = process.env.FERIA_RF3_TEST_DATABASE_URL
 
 test(
-  'RF3 y RF4 operan pedidos con PostgreSQL',
+  'RF3 a RF5 operan con pedidos en PostgreSQL',
   {
     skip: urlPrueba
       ? false
@@ -49,6 +49,7 @@ test(
           '003_autenticacion.sql',
           '004_pedidos.sql',
           '004_pedidos.sql',
+          '005_ventas.sql',
         ]) {
           await baseDatos.query(
             await readFile(
@@ -375,6 +376,124 @@ test(
               [productoId],
             )
             assert.deepEqual(rows, [{ stock: 2 }])
+          },
+        )
+        await contexto.test(
+          'GET /ventas agrupa entregas por producto y mes local de la cooperativa titular',
+          async () => {
+            const idCooperativa = await crearCooperativa(
+              'Cooperativa de ventas',
+            )
+            const administrador = await prepararUsuario(
+              'ventas@example.com',
+              idCooperativa,
+            )
+            const quinoa = await prepararProducto(idCooperativa, 10)
+            const miel = await prepararProducto(idCooperativa, 10)
+            const ajeno = await prepararProducto(otraId, 50)
+            await baseDatos.query(
+              'UPDATE productos SET nombre = $1, activo = false WHERE id = $2',
+              ['Miel ficticia', miel],
+            )
+
+            const registrarPedido = async (
+              cooperativaId: string,
+              productoId: string,
+              cantidad: number,
+              entrega: string | null,
+            ) => {
+              const {
+                rows: [pedido],
+              } = await baseDatos.query<{ id: string }>(
+                `INSERT INTO pedidos (usuario_id, cooperativa_id, creado_en, estado, entregado_en)
+                 VALUES ($1, $2, $3, $4, $5) RETURNING id::text`,
+                [
+                  comprador.id,
+                  cooperativaId,
+                  '2026-01-05T00:00:00Z',
+                  entrega === null ? 'preparado' : 'entregado',
+                  entrega,
+                ],
+              )
+              assert.ok(pedido)
+              await baseDatos.query(
+                `INSERT INTO detalle_pedidos
+                 (pedido_id, cooperativa_id, producto_id, cantidad, precio_lista_unitario, precio_unitario_final)
+                 VALUES ($1, $2, $3, $4, 1, 1)`,
+                [pedido.id, cooperativaId, productoId, cantidad],
+              )
+            }
+
+            await registrarPedido(
+              idCooperativa,
+              quinoa,
+              8,
+              '2026-02-01T02:59:59Z',
+            )
+            await registrarPedido(
+              idCooperativa,
+              quinoa,
+              2,
+              '2026-02-01T03:00:00Z',
+            )
+            await registrarPedido(
+              idCooperativa,
+              quinoa,
+              3,
+              '2026-03-01T02:59:59Z',
+            )
+            await registrarPedido(
+              idCooperativa,
+              quinoa,
+              1,
+              '2026-03-01T03:00:00Z',
+            )
+            await registrarPedido(
+              idCooperativa,
+              miel,
+              2,
+              '2026-02-15T12:00:00Z',
+            )
+            await registrarPedido(otraId, ajeno, 50, '2026-02-15T12:00:00Z')
+            await registrarPedido(idCooperativa, quinoa, 80, null)
+            await registrarPedido(
+              idCooperativa,
+              quinoa,
+              9,
+              '2026-04-01T03:00:00Z',
+            )
+
+            const consultar = (hasta: string) =>
+              agente
+                .get('/api/ventas')
+                .query({ desde: '2026-02', hasta })
+                .set('Cookie', administrador.cookie)
+            const febrero = [
+              {
+                mes: '2026-02',
+                productoId: quinoa,
+                nombre: 'Quinoa ficticia',
+                unidadesVendidas: 5,
+              },
+              {
+                mes: '2026-02',
+                productoId: miel,
+                nombre: 'Miel ficticia',
+                unidadesVendidas: 2,
+              },
+            ]
+            await consultar('2026-02').expect(200, { ventas: febrero })
+            await consultar('2026-03').expect(200, {
+              ventas: [
+                ...febrero,
+                {
+                  mes: '2026-03',
+                  productoId: quinoa,
+                  nombre: 'Quinoa ficticia',
+                  unidadesVendidas: 1,
+                },
+              ],
+            })
           },
         )
       } finally {

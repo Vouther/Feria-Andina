@@ -687,7 +687,7 @@ paths:
       operationId: listarVentasPorProductoYMes
       summary: Consultar unidades vendidas por producto y mes
       x-requerimiento: RF5
-      x-estado-implementacion: pendiente
+      x-estado-implementacion: implementado
       security:
         - SesionCookie: []
       description: >-
@@ -730,7 +730,7 @@ paths:
                   value:
                     ventas: []
         '400':
-          description: Falta un mes, su formato es inválido o desde es posterior a hasta.
+          description: Falta un mes, se repite un parámetro, el formato es inválido o desde es posterior a hasta.
           content:
             application/json:
               schema:
@@ -1107,7 +1107,7 @@ components:
           $ref: '#/components/schemas/EstadoOperativoPedido'
     Mes:
       type: string
-      pattern: '^[0-9]{4}-(0[1-9]|1[0-2])$'
+      pattern: '^(?!0000)[0-9]{4}-(0[1-9]|1[0-2])$'
     ListaVentas:
       type: object
       required: [ventas]

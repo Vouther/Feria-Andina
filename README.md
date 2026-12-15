@@ -64,7 +64,7 @@ Con Docker Desktop iniciado, ejecutá desde la terminal donde cargaste la creden
 docker compose up -d --wait postgres
 ```
 
-Para inicializar el catálogo, el inicio de sesión y los pedidos, ejecutá desde la misma terminal:
+Para inicializar el catálogo, el inicio de sesión, los pedidos y el índice de ventas, ejecutá desde la misma terminal:
 
 ```powershell
 Get-Content -Encoding UTF8 -Raw api/sql/001_catalogo.sql |
@@ -74,6 +74,8 @@ Get-Content -Encoding UTF8 -Raw api/sql/002_stock_productos.sql |
 Get-Content -Encoding UTF8 -Raw api/sql/003_autenticacion.sql |
   docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U feria -d feria_andina
 Get-Content -Encoding UTF8 -Raw api/sql/004_pedidos.sql |
+  docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U feria -d feria_andina
+Get-Content -Encoding UTF8 -Raw api/sql/005_ventas.sql |
   docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U feria -d feria_andina
 ```
 
@@ -152,6 +154,12 @@ Si administrás una cooperativa, abrí **Gestionar pedidos** y consultá un pedi
 
 El [contrato de pedidos](docs/api-pedidos.md) describe la creación, consulta, confirmación y el avance operativo.
 
+## Ventas
+
+Iniciá sesión como administrador de cooperativa y abrí **Ventas**. Elegí los meses de inicio y fin y seleccioná **Consultar ventas**. El reporte muestra las unidades entregadas de la cooperativa por producto y mes. Incluye ambos meses según el horario de Buenos Aires.
+
+La API atiende `GET /api/ventas?desde=2026-02&hasta=2026-03` y toma la cooperativa de la sesión autenticada. [Contrato OpenAPI](docs/openapi.yaml)
+
 ## Estructura
 
 ```text
@@ -194,7 +202,7 @@ Sin esa variable, la suite habitual omite la integración y ejecuta las pruebas 
 
 Para RF2, usá el mismo tipo de base de prueba con `FERIA_RF2_TEST_DATABASE_URL` y ejecutá `node --test api/src/modulos/productos/gestion.integracion.test.ts`. Esta suite también aplica las migraciones en su propio esquema y lo elimina al terminar.
 
-Para RF3 y RF4, configurá `FERIA_RF3_TEST_DATABASE_URL` y ejecutá `node --test api/src/modulos/pedidos/rutas.integracion.test.ts`. La suite usa un esquema aislado y comprueba creación, consulta, confirmación, permisos de la cooperativa y avance operativo.
+Para RF3 a RF5, configurá `FERIA_RF3_TEST_DATABASE_URL` y ejecutá `node --test api/src/modulos/pedidos/rutas.integracion.test.ts`. La suite usa un esquema aislado y comprueba creación, consulta, confirmación, permisos de la cooperativa, avance operativo y agrupación de ventas por mes de entrega.
 
 El formato del proyecto usa finales de línea LF. Si Git entrega archivos con CRLF en Windows, `npm.cmd run format:check -- --end-of-line auto` permite distinguir esas diferencias de otros problemas de formato.
 

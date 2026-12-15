@@ -54,6 +54,8 @@ Implementación en el [PR #5 · Estados del pedido](https://github.com/Vouther/F
 
 «Como cooperativa, quiero consultar mis ventas por producto y por mes, para saber qué productos se venden más y cómo varían las ventas a lo largo del tiempo».
 
+Implementación en el [PR #6 · Panel de ventas](https://github.com/Vouther/Feria-Andina/pull/6).
+
 ### Criterios de aceptación
 
 - Si hay ventas de dos productos en un mismo mes, el panel muestra el total de cada producto por separado.

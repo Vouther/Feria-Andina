@@ -4,7 +4,7 @@ El carrito genera **un pedido por cooperativa**, asociado al usuario que realiza
 
 Pagos y envíos quedan fuera del MVP de pedidos descrito en este documento.
 
-Este diseño sigue el [brief de Feria Andina](brief-feria-andina.md). El armado, la consulta y la confirmación del comprador (RF3) y el avance del pedido por parte de la cooperativa (RF4) están implementados. El panel de ventas (RF5) sigue como contrato pendiente en [OpenAPI](openapi.yaml).
+Este diseño sigue el [brief de Feria Andina](brief-feria-andina.md). Están implementados el armado, la consulta y la confirmación del comprador (RF3), el avance del pedido por parte de la cooperativa (RF4) y la consulta de ventas por producto y mes (RF5). [Contrato OpenAPI](openapi.yaml)
 
 ## Modelo de datos
 

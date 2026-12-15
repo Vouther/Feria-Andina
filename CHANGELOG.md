@@ -17,6 +17,7 @@ Este archivo registra los cambios relevantes de Feria Andina. El formato sigue [
 - Carrito por cooperativa, creación de pedidos pendientes, consulta por identificador y confirmación por el comprador titular (RF3).
 - Pruebas de integración de pedidos con PostgreSQL, incluidos los reintentos y la confirmación concurrente con stock limitado.
 - Panel de pedidos y avance operativo de Recibido a Preparado y Entregado para la cooperativa titular. El avance conserva el inventario y registra una sola vez la fecha de entrega (RF4).
+- Panel de ventas y `GET /api/ventas` para consultar las unidades entregadas por producto y mes de la cooperativa autenticada, con selección de período y pruebas con PostgreSQL (RF5).
 
 ### Changed
 
